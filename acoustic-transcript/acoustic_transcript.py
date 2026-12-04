@@ -52,23 +52,52 @@ def load_runtime_params() -> dict:
         Path("/kaggle/input/acoustic-transcript-note/runtime_params.json"),
         Path("/kaggle/working/runtime_params.json"),
     ]
-    for p in candidates:
-        if p.exists():
-            with open(p, "r", encoding="utf-8") as f:
-                return json.load(f)
-    return {
+    found_sources = []
+    merged = {
         "pack_code": "pkg_default",
         "source_url": "",
         "capture_mode": "hybrid",
         "target_lang": "vi",
     }
+    for p in candidates:
+        if p.exists():
+            try:
+                with open(p, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                if isinstance(data, dict):
+                    found_sources.append(str(p))
+                    for k, v in data.items():
+                        if v not in (None, ""):
+                            merged[k] = v
+            except Exception as exc:
+                print(f"[WARN] Could not parse {p}: {exc}")
+
+    if not merged.get("source_url"):
+        for alt_key in ("video_url", "url", "media_url", "input_url"):
+            val = merged.get(alt_key)
+            if isinstance(val, str) and val.strip():
+                merged["source_url"] = val.strip()
+                break
+
+    if not merged.get("source_url"):
+        for env_key in ("SOURCE_URL", "VIDEO_URL", "MEDIA_URL"):
+            env_val = os.environ.get(env_key, "").strip()
+            if env_val:
+                merged["source_url"] = env_val
+                break
+
+    print(f"[INFO] Loaded runtime_params from: {found_sources or ['defaults']}")
+    print(f"[INFO] Runtime keys: {list(merged.keys())} | pack_code={merged.get('pack_code')} | has_source_url={bool(merged.get('source_url'))}")
+    return merged
 
 
 def download_source_media(source_url: str, out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     target_path = out_dir / "source_input.mp4"
     if not source_url:
-        raise ValueError("Missing source_url in runtime_params.json")
+        raise ValueError(
+            "Missing source_url in runtime_params.json (checked keys: source_url, video_url, url, media_url, input_url and env vars SOURCE_URL, VIDEO_URL, MEDIA_URL)"
+        )
 
     if source_url.startswith("http://") or source_url.startswith("https://"):
         req = urllib.request.Request(
