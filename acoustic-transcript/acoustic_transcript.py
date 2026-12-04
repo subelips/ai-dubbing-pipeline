@@ -197,8 +197,7 @@ def write_srt(items: List[SegmentItem], out_srt: Path) -> None:
         lines.append(f"{format_srt_time(item.start)} --> {format_srt_time(item.end)}")
         lines.append(re.sub(r"\s+", " ", item.text).strip())
         lines.append("")
-    out_srt.write_text("
-".join(lines), encoding="utf-8")
+    out_srt.write_text("\n".join(lines), encoding="utf-8")
 
 
 def main() -> None:
