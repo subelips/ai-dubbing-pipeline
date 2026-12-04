@@ -135,8 +135,18 @@ def download_source_media(source_url: str, out_dir: Path) -> Path:
             source_url,
             headers={"User-Agent": "Mozilla/5.0 MediaStudioClient/1.0"},
         )
-        with urllib.request.urlopen(req, timeout=180) as resp, open(target_path, "wb") as out:
-            out.write(resp.read())
+        with urllib.request.urlopen(req, timeout=180) as resp:
+            content_type = resp.headers.get("Content-Type", "unknown")
+            final_url = resp.geturl()
+            data = resp.read()
+        target_path.write_bytes(data)
+        size_bytes = target_path.stat().st_size
+        head_preview = data[:240].decode("utf-8", errors="replace").strip().replace("\n", " ")
+        print(f"[INFO] Downloaded {size_bytes} bytes | Content-Type={content_type} | FinalURL={final_url}")
+        if size_bytes < 1024 or "text/html" in content_type.lower() or head_preview.lower().startswith(("<!doctype", "<html")):
+            raise RuntimeError(
+                f"Downloaded file is not a valid video (size={size_bytes}B, Content-Type={content_type}, preview={head_preview[:160]})"
+            )
     else:
         local_path = Path(source_url)
         if not local_path.exists():
@@ -162,7 +172,11 @@ def extract_audio_wav(video_path: Path, wav_path: Path) -> Path:
         "1",
         str(wav_path),
     ]
-    subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if proc.returncode != 0:
+        err_text = proc.stderr.decode("utf-8", errors="replace")[-2000:]
+        print(f"[ERROR] ffmpeg failed (exit={proc.returncode}):\n{err_text}")
+        raise RuntimeError(f"ffmpeg failed with exit code {proc.returncode}: {err_text.splitlines()[-1] if err_text.strip() else 'unknown error'}")
     return wav_path
 
 
