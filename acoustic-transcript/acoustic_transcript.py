@@ -46,31 +46,55 @@ class SegmentItem:
     confidence: float = 0.0
 
 
-def load_runtime_params() -> dict:
-    candidates = [
-        Path("runtime_params.json"),
-        Path("/kaggle/input/acoustic-transcript-note/runtime_params.json"),
-        Path("/kaggle/working/runtime_params.json"),
+def discover_param_files() -> List[Path]:
+    roots = [
+        Path("."),
+        Path("/kaggle/src"),
+        Path("/kaggle/working"),
+        Path("/kaggle/input"),
     ]
-    found_sources = []
+    found: List[Path] = []
+    seen = set()
+    for root in roots:
+        if not root.exists():
+            continue
+        direct = root / "runtime_params.json"
+        if direct.exists() and direct.resolve() not in seen:
+            seen.add(direct.resolve())
+            found.append(direct)
+        try:
+            for p in root.rglob("*.json"):
+                if p.name == "runtime_params.json" or "runtime_params" in p.name:
+                    res = p.resolve()
+                    if res not in seen:
+                        seen.add(res)
+                        found.append(p)
+        except Exception:
+            pass
+    return found
+
+
+def load_runtime_params() -> dict:
     merged = {
         "pack_code": "pkg_default",
         "source_url": "",
         "capture_mode": "hybrid",
         "target_lang": "vi",
     }
-    for p in candidates:
-        if p.exists():
-            try:
-                with open(p, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                if isinstance(data, dict):
-                    found_sources.append(str(p))
-                    for k, v in data.items():
-                        if v not in (None, ""):
-                            merged[k] = v
-            except Exception as exc:
-                print(f"[WARN] Could not parse {p}: {exc}")
+    found_paths = discover_param_files()
+    loaded_names: List[str] = []
+
+    for p in found_paths:
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                loaded_names.append(str(p))
+                for k, v in data.items():
+                    if v not in (None, ""):
+                        merged[k] = v
+        except Exception as exc:
+            print(f"[WARN] Could not parse {p}: {exc}")
 
     if not merged.get("source_url"):
         for alt_key in ("video_url", "url", "media_url", "input_url"):
@@ -86,7 +110,7 @@ def load_runtime_params() -> dict:
                 merged["source_url"] = env_val
                 break
 
-    print(f"[INFO] Loaded runtime_params from: {found_sources or ['defaults']}")
+    print(f"[INFO] CWD={os.getcwd()} | Discovered param files: {loaded_names or ['none']}")
     print(f"[INFO] Runtime keys: {list(merged.keys())} | pack_code={merged.get('pack_code')} | has_source_url={bool(merged.get('source_url'))}")
     return merged
 
