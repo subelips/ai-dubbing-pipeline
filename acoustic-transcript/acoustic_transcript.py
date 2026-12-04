@@ -2,11 +2,34 @@ import json
 import os
 import re
 import subprocess
+import sys
 import urllib.request
 from dataclasses import asdict, dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import List, Optional
+
+
+def ensure_dependencies() -> None:
+    needed = []
+    for mod_name, pkg_name in [
+        ("cv2", "opencv-python-headless"),
+        ("torch", "torch"),
+        ("faster_whisper", "faster-whisper"),
+        ("rapidocr_onnxruntime", "rapidocr-onnxruntime"),
+    ]:
+        try:
+            __import__(mod_name)
+        except ImportError:
+            needed.append(pkg_name)
+    if needed:
+        subprocess.run(
+            [sys.executable, "-m", "pip", "install", "-q", *needed],
+            check=True,
+        )
+
+
+ensure_dependencies()
 
 import cv2
 import torch
