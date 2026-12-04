@@ -3,154 +3,381 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Control Panel</title>
+  <title>Media Input Studio</title>
   <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
-      margin: 0;
-      padding: 20px;
+    :root {
+      --bg: #0b1120;
+      --card: #131c31;
+      --input: #0b1120;
+      --border: #263554;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
     }
-    .panel {
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 18px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .container {
       max-width: 520px;
       margin: 0 auto;
-      background: #1e293b;
-      border-radius: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
       padding: 20px;
     }
-    h1 {
+
+    .title {
       font-size: 20px;
-      margin: 0 0 14px;
+      font-weight: 700;
+      margin: 0 0 4px;
     }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 0 0 18px;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
     label {
       display: block;
       font-size: 13px;
+      font-weight: 600;
       color: #cbd5e1;
-      margin-top: 12px;
       margin-bottom: 6px;
     }
-    input, select, button {
+
+    input[type="url"],
+    input[type="text"],
+    select {
       width: 100%;
-      box-sizing: border-box;
-      padding: 12px;
-      border-radius: 10px;
-      border: 1px solid #334155;
+      padding: 13px 14px;
       font-size: 15px;
+      color: var(--text);
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      outline: none;
     }
-    input, select {
-      background: #0f172a;
-      color: #f8fafc;
+
+    input:focus,
+    select:focus {
+      border-color: var(--accent);
     }
-    button {
-      margin-top: 18px;
-      background: #2563eb;
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .verify-box {
+      margin-top: 14px;
+      padding: 14px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 13px;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 10px;
+      font-size: 13px;
+      color: #e2e8f0;
+    }
+
+    .check-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: var(--ok);
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      width: 100%;
+      margin-top: 10px;
+      padding: 14px;
+      font-size: 15px;
+      font-weight: 700;
       color: #ffffff;
+      background: var(--accent);
       border: none;
-      font-weight: 600;
+      border-radius: 12px;
       cursor: pointer;
     }
-    .box {
-      margin-top: 14px;
+
+    .btn-primary:active {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      width: 100%;
+      margin-top: 10px;
       padding: 12px;
-      border-radius: 10px;
-      background: #0f172a;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .result-box {
+      margin-top: 16px;
+      padding: 14px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
       font-size: 13px;
       white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .ok { color: var(--ok); font-weight: 600; }
+    .warn { color: var(--warn); font-weight: 600; }
+    .err { color: var(--err); font-weight: 600; }
+
+    .hint {
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--muted);
     }
   </style>
 </head>
 <body>
-  <div class="panel">
-    <h1>Control Panel</h1>
+  <div class="container">
+    <h1 class="title">Media Input Studio</h1>
+    <p class="subtitle">Nhập link video, kiểm tra xác minh và tạo gói đầu vào</p>
 
-    <label for="owner">GitHub Owner</label>
-    <input id="owner" type="text" placeholder="ten-tai-khoan-github" />
+    <div class="field">
+      <label for="videoUrl">Link tải video nguồn</label>
+      <input
+        id="videoUrl"
+        type="url"
+        inputmode="url"
+        placeholder="https://..."
+        autocomplete="off"
+      />
+    </div>
 
-    <label for="repo">Repository</label>
-    <input id="repo" type="text" value="media-workbench-ui" />
+    <div class="field">
+      <label for="packCode">Mã gói đầu vào (tự sinh nếu để trống)</label>
+      <input
+        id="packCode"
+        type="text"
+        placeholder="vi du: clip_20261204"
+      />
+    </div>
 
-    <label for="workflow">Workflow File</label>
-    <input id="workflow" type="text" value="workbench-dispatch.yml" />
+    <div class="field row-2">
+      <div>
+        <label for="captureMode">Chế độ lấy chữ</label>
+        <select id="captureMode">
+          <option value="hybrid">OCR + ASR</option>
+          <option value="ocr_only">Chỉ OCR</option>
+          <option value="asr_only">Chỉ ASR</option>
+        </select>
+      </div>
 
-    <label for="token">Personal Access Token</label>
-    <input id="token" type="password" placeholder="github_pat_..." />
+      <div>
+        <label for="targetLang">Ngôn ngữ đích</label>
+        <select id="targetLang">
+          <option value="vi">Tiếng Việt (vi)</option>
+          <option value="en">Tiếng Anh (en)</option>
+          <option value="ja">Tiếng Nhật (ja)</option>
+        </select>
+      </div>
+    </div>
 
-    <label for="itemCode">Mã gói dữ liệu</label>
-    <input id="itemCode" type="text" value="item_a01" />
+    <button id="verifyBtn" class="btn-primary" type="button">
+      1. Xác minh link & thông số
+    </button>
 
-    <label for="runScope">Phạm vi thực thi</label>
-    <select id="runScope">
-      <option value="all">Chạy đủ cả ba khối</option>
-      <option value="single">Chạy một khối riêng</option>
-    </select>
+    <div id="verifySummary" class="verify-box">
+      Chưa thực hiện xác minh. Hãy nhập link tải video rồi nhấn <b>1. Xác minh link & thông số</b>.
+    </div>
 
-    <label for="focusModule">Khối cần chạy (khi chọn một khối riêng)</label>
-    <select id="focusModule">
-      <option value="audio_text">audio_text</option>
-      <option value="text_adaptation">text_adaptation</option>
-      <option value="vocal_mix">vocal_mix</option>
-    </select>
+    <label class="check-row" for="confirmCheck">
+      <input id="confirmCheck" type="checkbox" disabled />
+      <span>2. Tôi đã xác minh link nguồn, mã gói và thông số phía trên là chính xác.</span>
+    </label>
 
-    <button id="sendBtn" type="button">Gửi lệnh chạy</button>
+    <button id="copyBtn" class="btn-secondary" type="button" disabled>
+      3. Sao chép payload đã xác minh
+    </button>
 
-    <div id="infoBox" class="box">Sẵn sàng. Theo dõi phản hồi qua Telegram.</div>
+    <div id="outputBox" class="result-box">
+      Payload chỉ xuất hiện sau khi vượt qua bước xác minh.
+    </div>
+
+    <p class="hint">
+      Giao diện không có ô nhập tên kho lưu trữ hay mã truy cập cá nhân trên màn hình.
+    </p>
   </div>
 
   <script>
-    const keys = ["owner", "repo", "workflow", "token", "itemCode", "runScope", "focusModule"];
-    keys.forEach((k) => {
-      const val = localStorage.getItem("cp_" + k);
-      if (val !== null) document.getElementById(k).value = val;
-      document.getElementById(k).addEventListener("change", (e) => {
-        localStorage.setItem("cp_" + k, e.target.value.trim());
-      });
+    let verifiedPayload = null;
+
+    function generateCode() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      return `pkg_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    }
+
+    function sanitizeCode(raw) {
+      const cleaned = raw
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, "_")
+        .replace(/^_+|_+$/g, "");
+      return cleaned || generateCode();
+    }
+
+    function inspectUrl(rawUrl) {
+      if (!rawUrl) {
+        return { valid: false, message: "Link tải video đang trống." };
+      }
+      if (/\s/.test(rawUrl)) {
+        return { valid: false, message: "Link chứa khoảng trắng; hãy kiểm tra lại chuỗi URL." };
+      }
+      try {
+        const parsed = new URL(rawUrl);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          return { valid: false, message: "Chỉ chấp nhận liên kết http:// hoặc https://." };
+        }
+        if (!parsed.hostname || !parsed.hostname.includes(".")) {
+          return { valid: false, message: "Tên miền trong liên kết không hợp lệ." };
+        }
+
+        const pathname = parsed.pathname.toLowerCase();
+        const knownMediaExt = [".mp4", ".mkv", ".mov", ".webm", ".m3u8", ".mpd", ".avi"];
+        const hasMediaExt = knownMediaExt.some((ext) => pathname.endsWith(ext));
+
+        return {
+          valid: true,
+          host: parsed.hostname,
+          hasMediaExt
+        };
+      } catch {
+        return { valid: false, message: "Định dạng liên kết không hợp lệ." };
+      }
+    }
+
+    function resetVerification() {
+      verifiedPayload = null;
+      const check = document.getElementById("confirmCheck");
+      check.checked = false;
+      check.disabled = true;
+      document.getElementById("copyBtn").disabled = true;
+      document.getElementById("outputBox").textContent = "Thông số đã thay đổi; vui lòng xác minh lại trước khi sao chép.";
+    }
+
+    ["videoUrl", "packCode", "captureMode", "targetLang"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", resetVerification);
+      document.getElementById(id).addEventListener("change", resetVerification);
     });
 
-    document.getElementById("sendBtn").addEventListener("click", async () => {
-      const owner = document.getElementById("owner").value.trim();
-      const repo = document.getElementById("repo").value.trim();
-      const workflow = document.getElementById("workflow").value.trim();
-      const token = document.getElementById("token").value.trim();
-      const itemCode = document.getElementById("itemCode").value.trim() || "item_a01";
-      const runScope = document.getElementById("runScope").value;
-      const focusModule = document.getElementById("focusModule").value;
-      const infoBox = document.getElementById("infoBox");
+    document.getElementById("verifyBtn").addEventListener("click", () => {
+      const rawUrl = document.getElementById("videoUrl").value.trim();
+      const rawCode = document.getElementById("packCode").value.trim();
+      const captureMode = document.getElementById("captureMode").value;
+      const targetLang = document.getElementById("targetLang").value;
 
-      if (!owner || !repo || !workflow || !token) {
-        infoBox.textContent = "Thiếu thông tin Owner, Repo, Workflow hoặc Token.";
+      const verifySummary = document.getElementById("verifySummary");
+      const check = document.getElementById("confirmCheck");
+      const outputBox = document.getElementById("outputBox");
+
+      const urlCheck = inspectUrl(rawUrl);
+      if (!urlCheck.valid) {
+        resetVerification();
+        verifySummary.innerHTML = `<span class="err">Xác minh thất bại:</span> ${urlCheck.message}`;
         return;
       }
 
-      infoBox.textContent = "Đang gửi yêu cầu...";
+      const finalCode = sanitizeCode(rawCode);
+      const extNote = urlCheck.hasMediaExt
+        ? `<span class="ok">Phát hiện phần mở rộng tệp đa phương tiện</span>`
+        : `<span class="warn">Không thấy đuôi tệp rõ ràng (có thể là link tải động/stream — hãy kiểm tra kỹ)</span>`;
 
+      verifiedPayload = {
+        verified: true,
+        pack_code: finalCode,
+        source_url: rawUrl,
+        source_host: urlCheck.host,
+        capture_mode: captureMode,
+        target_lang: targetLang,
+        verified_at: new Date().toISOString()
+      };
+
+      verifySummary.innerHTML =
+        `<span class="ok">Xác minh hợp lệ</span>\n` +
+        `• Máy chủ nguồn: <b>${urlCheck.host}</b>\n` +
+        `• Kiểm tra định dạng: ${extNote}\n` +
+        `• Mã gói chuẩn hóa: <b>${finalCode}</b>\n` +
+        `• Chế độ / Ngôn ngữ: <b>${captureMode}</b> → <b>${targetLang}</b>`;
+
+      check.disabled = false;
+      outputBox.textContent = "Đã xác minh xong. Hãy tích vào ô xác nhận ở bước 2 để mở khóa sao chép payload.";
+    });
+
+    document.getElementById("confirmCheck").addEventListener("change", (e) => {
+      const copyBtn = document.getElementById("copyBtn");
+      const outputBox = document.getElementById("outputBox");
+
+      if (!verifiedPayload) {
+        e.target.checked = false;
+        copyBtn.disabled = true;
+        return;
+      }
+
+      if (e.target.checked) {
+        copyBtn.disabled = false;
+        outputBox.innerHTML =
+          `<span class="ok">Đã sẵn sàng:</span>\n\n` +
+          JSON.stringify(verifiedPayload, null, 2);
+      } else {
+        copyBtn.disabled = true;
+        outputBox.textContent = "Vui lòng tích xác nhận ở bước 2 để mở khóa payload.";
+      }
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      const outputBox = document.getElementById("outputBox");
+      if (!verifiedPayload || !document.getElementById("confirmCheck").checked) {
+        outputBox.textContent = "Cần hoàn tất xác minh và tích xác nhận trước.";
+        return;
+      }
+
+      const payloadStr = JSON.stringify(verifiedPayload, null, 2);
       try {
-        const endpoint = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`;
-        const resp = await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${token}`,
-            "Accept": "application/vnd.github+json",
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            ref: "main",
-            inputs: {
-              item_code: itemCode,
-              run_scope: runScope,
-              focus_module: focusModule
-            }
-          })
-        });
-
-        if (resp.status === 204) {
-          infoBox.textContent = `Đã gửi lệnh cho mã "${itemCode}" (${runScope}). Kiểm tra tin nhắn Telegram.`;
-        } else {
-          const body = await resp.text();
-          infoBox.textContent = `Lỗi (${resp.status}): ${body}`;
-        }
-      } catch (e) {
-        infoBox.textContent = `Lỗi kết nối: ${e.message}`;
+        await navigator.clipboard.writeText(payloadStr);
+        outputBox.innerHTML =
+          `<span class="ok">Đã sao chép payload đã xác minh vào bộ nhớ tạm iPhone.</span>\n\n` +
+          payloadStr;
+      } catch {
+        outputBox.textContent = payloadStr;
       }
     });
   </script>
