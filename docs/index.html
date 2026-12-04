@@ -14,9 +14,11 @@
       --muted: #94a3b8;
       --accent: #3b82f6;
       --accent-hover: #2563eb;
+      --verify: #0f766e;
+      --verify-hover: #0d9488;
       --ok: #10b981;
-      --warn: #f59e0b;
-      --err: #ef4444;
+      --err: #f87171;
+      --warn: #fbbf24;
     }
 
     * {
@@ -53,8 +55,25 @@
       margin: 0 0 18px;
     }
 
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin: 18px 0 10px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .section-title:first-of-type {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: none;
+    }
+
     .field {
-      margin-bottom: 14px;
+      margin-bottom: 13px;
     }
 
     label {
@@ -65,11 +84,9 @@
       margin-bottom: 6px;
     }
 
-    input[type="url"],
-    input[type="text"],
-    select {
+    input, select {
       width: 100%;
-      padding: 13px 14px;
+      padding: 12px 14px;
       font-size: 15px;
       color: var(--text);
       background: var(--input);
@@ -78,8 +95,7 @@
       outline: none;
     }
 
-    input:focus,
-    select:focus {
+    input:focus, select:focus {
       border-color: var(--accent);
     }
 
@@ -89,30 +105,21 @@
       gap: 10px;
     }
 
-    .verify-box {
-      margin-top: 14px;
-      padding: 14px;
-      background: var(--input);
-      border: 1px solid var(--border);
+    .btn-verify {
+      width: 100%;
+      margin-top: 4px;
+      padding: 13px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff;
+      background: var(--verify);
+      border: none;
       border-radius: 12px;
-      font-size: 13px;
+      cursor: pointer;
     }
 
-    .check-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      margin-top: 10px;
-      font-size: 13px;
-      color: #e2e8f0;
-    }
-
-    .check-row input[type="checkbox"] {
-      width: 18px;
-      height: 18px;
-      margin-top: 2px;
-      accent-color: var(--ok);
-      flex-shrink: 0;
+    .btn-verify:active {
+      background: var(--verify-hover);
     }
 
     .btn-primary {
@@ -157,8 +164,8 @@
     }
 
     .ok { color: var(--ok); font-weight: 600; }
-    .warn { color: var(--warn); font-weight: 600; }
     .err { color: var(--err); font-weight: 600; }
+    .warn { color: var(--warn); font-weight: 600; }
 
     .hint {
       margin-top: 12px;
@@ -170,7 +177,9 @@
 <body>
   <div class="container">
     <h1 class="title">Media Input Studio</h1>
-    <p class="subtitle">Nhập link video, kiểm tra xác minh và tạo gói đầu vào</p>
+    <p class="subtitle">Nhập link tải video, xác minh repo &amp; token, rồi gửi lệnh xử lý</p>
+
+    <div class="section-title">Thông tin video đầu vào</div>
 
     <div class="field">
       <label for="videoUrl">Link tải video nguồn</label>
@@ -212,34 +221,62 @@
       </div>
     </div>
 
-    <button id="verifyBtn" class="btn-primary" type="button">
-      1. Xác minh link & thông số
-    </button>
+    <div class="section-title">Xác minh Repo &amp; Token</div>
 
-    <div id="verifySummary" class="verify-box">
-      Chưa thực hiện xác minh. Hãy nhập link tải video rồi nhấn <b>1. Xác minh link & thông số</b>.
+    <div class="field row-2">
+      <div>
+        <label for="owner">GitHub Owner</label>
+        <input id="owner" type="text" placeholder="ten-tai-khoan" />
+      </div>
+      <div>
+        <label for="repo">Repository</label>
+        <input id="repo" type="text" value="media-workbench-ui" />
+      </div>
     </div>
 
-    <label class="check-row" for="confirmCheck">
-      <input id="confirmCheck" type="checkbox" disabled />
-      <span>2. Tôi đã xác minh link nguồn, mã gói và thông số phía trên là chính xác.</span>
-    </label>
+    <div class="field">
+      <label for="workflow">Workflow File</label>
+      <input id="workflow" type="text" value="workbench-dispatch.yml" />
+    </div>
 
-    <button id="copyBtn" class="btn-secondary" type="button" disabled>
-      3. Sao chép payload đã xác minh
+    <div class="field">
+      <label for="token">Personal Access Token (lưu cục bộ trên trình duyệt)</label>
+      <input id="token" type="password" placeholder="github_pat_..." />
+    </div>
+
+    <button id="verifyBtn" class="btn-verify" type="button">
+      Xác minh repo &amp; token
+    </button>
+
+    <button id="triggerBtn" class="btn-primary" type="button">
+      Kích hoạt xử lý
+    </button>
+
+    <button id="copyBtn" class="btn-secondary" type="button">
+      Sao chép payload JSON
     </button>
 
     <div id="outputBox" class="result-box">
-      Payload chỉ xuất hiện sau khi vượt qua bước xác minh.
+      Chưa xác minh. Nhập link video và thông tin repo/token rồi bấm "Xác minh repo &amp; token".
     </div>
 
     <p class="hint">
-      Giao diện không có ô nhập tên kho lưu trữ hay mã truy cập cá nhân trên màn hình.
+      Owner, Repo, Workflow và Token được lưu cục bộ trong localStorage của trình duyệt iPhone này.
     </p>
   </div>
 
   <script>
-    let verifiedPayload = null;
+    const persistedIds = ["owner", "repo", "workflow", "token", "captureMode", "targetLang"];
+    let verifiedKey = "";
+
+    persistedIds.forEach((id) => {
+      const saved = localStorage.getItem("mis_" + id);
+      if (saved !== null) document.getElementById(id).value = saved;
+      document.getElementById(id).addEventListener("change", (e) => {
+        localStorage.setItem("mis_" + id, e.target.value.trim());
+        verifiedKey = "";
+      });
+    });
 
     function generateCode() {
       const now = new Date();
@@ -247,137 +284,166 @@
       return `pkg_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
     }
 
-    function sanitizeCode(raw) {
-      const cleaned = raw
-        .toLowerCase()
-        .replace(/[^a-z0-9_-]+/g, "_")
-        .replace(/^_+|_+$/g, "");
-      return cleaned || generateCode();
-    }
-
-    function inspectUrl(rawUrl) {
-      if (!rawUrl) {
-        return { valid: false, message: "Link tải video đang trống." };
-      }
-      if (/\s/.test(rawUrl)) {
-        return { valid: false, message: "Link chứa khoảng trắng; hãy kiểm tra lại chuỗi URL." };
-      }
+    function isValidUrl(value) {
       try {
-        const parsed = new URL(rawUrl);
-        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-          return { valid: false, message: "Chỉ chấp nhận liên kết http:// hoặc https://." };
-        }
-        if (!parsed.hostname || !parsed.hostname.includes(".")) {
-          return { valid: false, message: "Tên miền trong liên kết không hợp lệ." };
-        }
-
-        const pathname = parsed.pathname.toLowerCase();
-        const knownMediaExt = [".mp4", ".mkv", ".mov", ".webm", ".m3u8", ".mpd", ".avi"];
-        const hasMediaExt = knownMediaExt.some((ext) => pathname.endsWith(ext));
-
-        return {
-          valid: true,
-          host: parsed.hostname,
-          hasMediaExt
-        };
+        const u = new URL(value);
+        return u.protocol === "http:" || u.protocol === "https:";
       } catch {
-        return { valid: false, message: "Định dạng liên kết không hợp lệ." };
+        return false;
       }
     }
 
-    function resetVerification() {
-      verifiedPayload = null;
-      const check = document.getElementById("confirmCheck");
-      check.checked = false;
-      check.disabled = true;
-      document.getElementById("copyBtn").disabled = true;
-      document.getElementById("outputBox").textContent = "Thông số đã thay đổi; vui lòng xác minh lại trước khi sao chép.";
+    function getAuthConfig() {
+      return {
+        owner: document.getElementById("owner").value.trim(),
+        repo: document.getElementById("repo").value.trim(),
+        workflow: document.getElementById("workflow").value.trim(),
+        token: document.getElementById("token").value.trim()
+      };
     }
 
-    ["videoUrl", "packCode", "captureMode", "targetLang"].forEach((id) => {
-      document.getElementById(id).addEventListener("input", resetVerification);
-      document.getElementById(id).addEventListener("change", resetVerification);
-    });
-
-    document.getElementById("verifyBtn").addEventListener("click", () => {
+    function buildPayload() {
       const rawUrl = document.getElementById("videoUrl").value.trim();
-      const rawCode = document.getElementById("packCode").value.trim();
-      const captureMode = document.getElementById("captureMode").value;
-      const targetLang = document.getElementById("targetLang").value;
+      if (!rawUrl || !isValidUrl(rawUrl)) {
+        return { error: "Vui lòng nhập đúng định dạng <b>http://</b> hoặc <b>https://</b> cho link tải video." };
+      }
+      const customCode = document.getElementById("packCode").value.trim();
+      const packCode = customCode || generateCode();
+      return {
+        payload: {
+          pack_code: packCode,
+          source_url: rawUrl,
+          capture_mode: document.getElementById("captureMode").value,
+          target_lang: document.getElementById("targetLang").value
+        }
+      };
+    }
 
-      const verifySummary = document.getElementById("verifySummary");
-      const check = document.getElementById("confirmCheck");
+    async function verifyRepoAndToken() {
       const outputBox = document.getElementById("outputBox");
+      const { owner, repo, workflow, token } = getAuthConfig();
 
-      const urlCheck = inspectUrl(rawUrl);
-      if (!urlCheck.valid) {
-        resetVerification();
-        verifySummary.innerHTML = `<span class="err">Xác minh thất bại:</span> ${urlCheck.message}`;
-        return;
+      if (!owner || !repo || !workflow || !token) {
+        verifiedKey = "";
+        outputBox.innerHTML = `<span class="err">Thiếu thông tin:</span> Cần nhập đủ Owner, Repository, Workflow File và Token.`;
+        return false;
       }
 
-      const finalCode = sanitizeCode(rawCode);
-      const extNote = urlCheck.hasMediaExt
-        ? `<span class="ok">Phát hiện phần mở rộng tệp đa phương tiện</span>`
-        : `<span class="warn">Không thấy đuôi tệp rõ ràng (có thể là link tải động/stream — hãy kiểm tra kỹ)</span>`;
+      outputBox.innerHTML = `<span class="warn">Đang xác minh repository và workflow...</span>`;
 
-      verifiedPayload = {
-        verified: true,
-        pack_code: finalCode,
-        source_url: rawUrl,
-        source_host: urlCheck.host,
-        capture_mode: captureMode,
-        target_lang: targetLang,
-        verified_at: new Date().toISOString()
+      const headers = {
+        "Authorization": `Bearer ${token}`,
+        "Accept": "application/vnd.github+json"
       };
 
-      verifySummary.innerHTML =
-        `<span class="ok">Xác minh hợp lệ</span>\n` +
-        `• Máy chủ nguồn: <b>${urlCheck.host}</b>\n` +
-        `• Kiểm tra định dạng: ${extNote}\n` +
-        `• Mã gói chuẩn hóa: <b>${finalCode}</b>\n` +
-        `• Chế độ / Ngôn ngữ: <b>${captureMode}</b> → <b>${targetLang}</b>`;
+      try {
+        const repoRes = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
+          { headers }
+        );
 
-      check.disabled = false;
-      outputBox.textContent = "Đã xác minh xong. Hãy tích vào ô xác nhận ở bước 2 để mở khóa sao chép payload.";
-    });
+        if (!repoRes.ok) {
+          verifiedKey = "";
+          const errBody = await repoRes.text();
+          outputBox.innerHTML =
+            `<span class="err">Xác minh repo/token thất bại (${repoRes.status}):</span>\n` +
+            `Kiểm tra lại Owner, Repository, quyền truy cập repo và tính hợp lệ của Token.\n${errBody}`;
+          return false;
+        }
 
-    document.getElementById("confirmCheck").addEventListener("change", (e) => {
-      const copyBtn = document.getElementById("copyBtn");
+        const repoData = await repoRes.json();
+        const wfRes = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(workflow)}`,
+          { headers }
+        );
+
+        if (!wfRes.ok) {
+          verifiedKey = "";
+          const wfErr = await wfRes.text();
+          outputBox.innerHTML =
+            `<span class="err">Repo hợp lệ nhưng không tìm thấy workflow "${workflow}" (${wfRes.status}):</span>\n${wfErr}`;
+          return false;
+        }
+
+        const wfData = await wfRes.json();
+        verifiedKey = `${owner}/${repo}/${workflow}/${token}`;
+
+        outputBox.innerHTML =
+          `<span class="ok">Xác minh thành công!</span>\n` +
+          `Repo: ${repoData.full_name} (private: ${repoData.private})\n` +
+          `Workflow: ${wfData.name} (${wfData.state})`;
+        return true;
+      } catch (err) {
+        verifiedKey = "";
+        outputBox.innerHTML = `<span class="err">Lỗi mạng khi xác minh:</span> ${err.message}`;
+        return false;
+      }
+    }
+
+    document.getElementById("verifyBtn").addEventListener("click", verifyRepoAndToken);
+
+    document.getElementById("triggerBtn").addEventListener("click", async () => {
       const outputBox = document.getElementById("outputBox");
-
-      if (!verifiedPayload) {
-        e.target.checked = false;
-        copyBtn.disabled = true;
+      const built = buildPayload();
+      if (built.error) {
+        outputBox.innerHTML = `<span class="err">Lỗi đầu vào:</span> ${built.error}`;
         return;
       }
 
-      if (e.target.checked) {
-        copyBtn.disabled = false;
-        outputBox.innerHTML =
-          `<span class="ok">Đã sẵn sàng:</span>\n\n` +
-          JSON.stringify(verifiedPayload, null, 2);
-      } else {
-        copyBtn.disabled = true;
-        outputBox.textContent = "Vui lòng tích xác nhận ở bước 2 để mở khóa payload.";
+      const { owner, repo, workflow, token } = getAuthConfig();
+      const currentKey = `${owner}/${repo}/${workflow}/${token}`;
+
+      if (verifiedKey !== currentKey) {
+        const ok = await verifyRepoAndToken();
+        if (!ok) return;
+      }
+
+      outputBox.innerHTML = `<span class="warn">Đang gửi lệnh kích hoạt cho gói "${built.payload.pack_code}"...</span>`;
+
+      try {
+        const dispatchUrl =
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`;
+
+        const res = await fetch(dispatchUrl, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            ref: "main",
+            inputs: built.payload
+          })
+        });
+
+        if (res.status === 204) {
+          outputBox.innerHTML =
+            `<span class="ok">Đã kích hoạt thành công!</span>\n` +
+            `Gói: ${built.payload.pack_code}\n` +
+            `Theo dõi trạng thái chi tiết qua Telegram.`;
+        } else {
+          const text = await res.text();
+          outputBox.innerHTML = `<span class="err">Gửi lệnh thất bại (${res.status}):</span>\n${text}`;
+        }
+      } catch (err) {
+        outputBox.innerHTML = `<span class="err">Lỗi kết nối khi gửi lệnh:</span> ${err.message}`;
       }
     });
 
     document.getElementById("copyBtn").addEventListener("click", async () => {
       const outputBox = document.getElementById("outputBox");
-      if (!verifiedPayload || !document.getElementById("confirmCheck").checked) {
-        outputBox.textContent = "Cần hoàn tất xác minh và tích xác nhận trước.";
+      const built = buildPayload();
+      if (built.error) {
+        outputBox.innerHTML = `<span class="err">Lỗi đầu vào:</span> ${built.error}`;
         return;
       }
-
-      const payloadStr = JSON.stringify(verifiedPayload, null, 2);
+      const text = JSON.stringify(built.payload, null, 2);
       try {
-        await navigator.clipboard.writeText(payloadStr);
-        outputBox.innerHTML =
-          `<span class="ok">Đã sao chép payload đã xác minh vào bộ nhớ tạm iPhone.</span>\n\n` +
-          payloadStr;
+        await navigator.clipboard.writeText(text);
+        outputBox.innerHTML = `<span class="ok">Đã sao chép payload JSON:</span>\n\n` + text;
       } catch {
-        outputBox.textContent = payloadStr;
+        outputBox.textContent = text;
       }
     });
   </script>
