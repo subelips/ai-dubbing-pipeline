@@ -1,167 +1,204 @@
 name: Workbench Dispatch
-
 on:
-  workflow_dispatch:
-    inputs:
-      item_code:
-        description: "Ma goi du lieu"
-        required: true
-        default: "item_a01"
-        type: string
-      run_scope:
-        description: "Pham vi (all hoac single)"
-        required: true
-        default: "all"
-        type: string
-      focus_module:
-        description: "Ten khoi (audio_text | text_adaptation | vocal_mix)"
-        required: false
-        default: "audio_text"
-        type: string
-
+workflow_dispatch:
+inputs:
+pack_code:
+description: "Ma goi du lieu"
+required: true
+default: "pkg_default"
+type: string
+source_url:
+description: "Lien ket nguon dau vao"
+required: true
+type: string
+capture_mode:
+description: "Phuong thuc trich xuat (hybrid | ocr_only | asr_only)"
+required: true
+default: "hybrid"
+type: string
+target_lang:
+description: "Ngon ngu dich (vi | en | ja | ko)"
+required: true
+default: "vi"
+type: string
+voice_style:
+description: "Phong cach giong doc (cinematic | narrative | dynamic)"
+required: true
+default: "cinematic"
+type: string
+run_scope:
+description: "Pham vi thuc thi (all | single)"
+required: true
+default: "all"
+type: string
+focus_module:
+description: "Khoi chay rieng (audio_text | text_adaptation | vocal_mix)"
+required: false
+default: "audio_text"
+type: string
 jobs:
-  acoustic-run:
-    if: ${{ inputs.run_scope == 'all' || (inputs.run_scope == 'single' && inputs.focus_module == 'audio_text') }}
-    runs-on: ubuntu-latest
-    env:
-      KAGGLE_USERNAME: ${{ secrets.KEY_HOLDER_A }}
-      KAGGLE_KEY: ${{ secrets.SECRET_TOKEN_A }}
-      TG_KEY: ${{ secrets.BOT_API_KEY }}
-      TG_DEST: ${{ secrets.TARGET_CHAT_ID }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Ping start
-        run: |
-          curl -s -X POST "https://api.telegram.org/bot${TG_KEY}/sendMessage" \
-            -d chat_id="${TG_DEST}" \
-            -d text="⏳ [audio_text] Khoi chay ma: ${{ inputs.item_code }}"
-      - name: Sync & poll remote note
-        run: |
-          pip install -q kaggle
-          kaggle kernels push -p modules/audio_text
-          TARGET="${{ secrets.KEY_HOLDER_A }}/acoustic-transcript-note"
-          for i in $(seq 1 120); do
-            STATE=$(kaggle kernels status "$TARGET" | tr '[:upper:]' '[:lower:]')
-            echo "Check $i: $STATE"
-            echo "$STATE" | grep -q "complete" && break
-            echo "$STATE" | grep -qE "error|failed|cancel" && exit 1
-            sleep 30
-          done
-          mkdir -p bundle/audio_text
-          kaggle kernels output "$TARGET" -p bundle/audio_text
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pack-audio-text
-          path: bundle/audio_text
-      - name: Ping end
-        if: always()
-        run: |
-          if [ "${{ job.status }}" == "success" ]; then
-            TEXT="✅ [audio_text] Xong ma: ${{ inputs.item_code }}"
-          else
-            TEXT="❌ [audio_text] Loi ma: ${{ inputs.item_code }}"
-          fi
-          curl -s -X POST "https://api.telegram.org/bot${TG_KEY}/sendMessage" \
-            -d chat_id="${TG_DEST}" \
-            -d text="$TEXT"
-
-  adaptation-run:
-    needs: acoustic-run
-    if: ${{ always() && !cancelled() && (inputs.run_scope == 'all' || (inputs.run_scope == 'single' && inputs.focus_module == 'text_adaptation')) && (inputs.run_scope != 'all' || needs.acoustic-run.result == 'success') }}
-    runs-on: ubuntu-latest
-    env:
-      KAGGLE_USERNAME: ${{ secrets.KEY_HOLDER_B }}
-      KAGGLE_KEY: ${{ secrets.SECRET_TOKEN_B }}
-      TG_KEY: ${{ secrets.BOT_API_KEY }}
-      TG_DEST: ${{ secrets.TARGET_CHAT_ID }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Ping start
-        run: |
-          curl -s -X POST "https://api.telegram.org/bot${TG_KEY}/sendMessage" \
-            -d chat_id="${TG_DEST}" \
-            -d text="⏳ [text_adaptation] Khoi chay ma: ${{ inputs.item_code }}"
-      - name: Sync & poll remote note
-        run: |
-          pip install -q kaggle
-          kaggle kernels push -p modules/text_adaptation
-          TARGET="${{ secrets.KEY_HOLDER_B }}/editorial-adaptation-note"
-          for i in $(seq 1 120); do
-            STATE=$(kaggle kernels status "$TARGET" | tr '[:upper:]' '[:lower:]')
-            echo "Check $i: $STATE"
-            echo "$STATE" | grep -q "complete" && break
-            echo "$STATE" | grep -qE "error|failed|cancel" && exit 1
-            sleep 30
-          done
-          mkdir -p bundle/text_adaptation
-          kaggle kernels output "$TARGET" -p bundle/text_adaptation
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pack-text-adaptation
-          path: bundle/text_adaptation
-      - name: Ping end
-        if: always()
-        run: |
-          if [ "${{ job.status }}" == "success" ]; then
-            TEXT="✅ [text_adaptation] Xong ma: ${{ inputs.item_code }}"
-          else
-            TEXT="❌ [text_adaptation] Loi ma: ${{ inputs.item_code }}"
-          fi
-          curl -s -X POST "https://api.telegram.org/bot${TG_KEY}/sendMessage" \
-            -d chat_id="${TG_DEST}" \
-            -d text="$TEXT"
-
-  mastering-run:
-    needs: adaptation-run
-    if: ${{ always() && !cancelled() && (inputs.run_scope == 'all' || (inputs.run_scope == 'single' && inputs.focus_module == 'vocal_mix')) && (inputs.run_scope != 'all' || needs.adaptation-run.result == 'success') }}
-    runs-on: ubuntu-latest
-    env:
-      KAGGLE_USERNAME: ${{ secrets.KEY_HOLDER_C }}
-      KAGGLE_KEY: ${{ secrets.SECRET_TOKEN_C }}
-      TG_KEY: ${{ secrets.BOT_API_KEY }}
-      TG_DEST: ${{ secrets.TARGET_CHAT_ID }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Ping start
-        run: |
-          curl -s -X POST "https://api.telegram.org/bot${TG_KEY}/sendMessage" \
-            -d chat_id="${TG_DEST}" \
-            -d text="⏳ [vocal_mix] Khoi chay ma: ${{ inputs.item_code }}"
-      - name: Sync & poll remote note
-        run: |
-          pip install -q kaggle
-          kaggle kernels push -p modules/vocal_mix
-          TARGET="${{ secrets.KEY_HOLDER_C }}/vocal-mastering-note"
-          for i in $(seq 1 120); do
-            STATE=$(kaggle kernels status "$TARGET" | tr '[:upper:]' '[:lower:]')
-            echo "Check $i: $STATE"
-            echo "$STATE" | grep -q "complete" && break
-            echo "$STATE" | grep -qE "error|failed|cancel" && exit 1
-            sleep 30
-          done
-          mkdir -p bundle/vocal_mix
-          kaggle kernels output "$TARGET" -p bundle/vocal_mix
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pack-vocal-mix
-          path: bundle/vocal_mix
-      - name: Ping end
-        if: always()
-        run: |
-          if [ "${{ job.status }}" == "success" ]; then
-            TEXT="🎉 [vocal_mix] Ket thuc ma: ${{ inputs.item_code }}"
-          else
-            TEXT="❌ [vocal_mix] Loi ma: ${{ inputs.item_code }}"
-          fi
-          curl -s -X POST "https://api.telegram.org/bot${TG_KEY}/sendMessage" \
-            -d chat_id="${TG_DEST}" \
-            -d text="$TEXT"
+acoustic-run:
+if: {{ inputs.run_scope == 'all' || (inputs.run_scope == 'single' && inputs.focus_module == 'audio_text') }}
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+curl -s -X POST "https://api.telegram.org/bot${TG_KEY}/sendMessage" \
+-d chat_id="${TG_DEST}" \
+￼
+- name: Inject runtime params & sync note
+￼
+￼
+{
+￼
+￼
+￼{{ inputs.capture_mode }}",
+"target_lang": "￼
+}
+￼
+￼
+￼
+￼{{ secrets.KEY_HOLDER_A }}/acoustic-transcript-note"
+for i in ￼
+￼(kaggle kernels status "$TARGET" | tr '[:upper:]' '[:lower:]')
+echo "Check $i:$STATE"
+echo "$STATE" | grep -q "complete" && break
+echo "$STATE" | grep -qE "error|failed|cancel" && exit 1
+sleep 30
+done
+mkdir -p bundle/audio_text
+kaggle kernels output "￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼{{ job.status }}" == "success" ]; then
+TEXT="✅ [audio_text] Hoan tat ma: ￼
+￼
+￼
+￼
+curl -s -X POST "https://api.telegram.org/bot${TG_KEY}/sendMessage" \
+-d chat_id="{TG_DEST}" 
+-d text="$TEXT"
+adaptation-run:
+needs: acoustic-run
+if: {{ always() && !cancelled() && (inputs.run_scope == 'all' || (inputs.run_scope == 'single' && inputs.focus_module == 'text_adaptation')) && (inputs.run_scope != 'all' || needs.acoustic-run.result == 'success') }}
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+curl -s -X POST "https://api.telegram.org/bot${TG_KEY}/sendMessage" \
+-d chat_id="${TG_DEST}" \
+￼
+- name: Inject runtime params & sync note
+￼
+￼
+{
+￼
+￼
+￼{{ inputs.voice_style }}"
+}
+EOF
+pip install -q kaggle
+kaggle kernels push -p modules/text_adaptation
+TARGET="${{ secrets.KEY_HOLDER_B }}/editorial-adaptation-note"
+for i in ￼
+￼(kaggle kernels status "$TARGET" | tr '[:upper:]' '[:lower:]')
+echo "Check $i:$STATE"
+echo "$STATE" | grep -q "complete" && break
+echo "$STATE" | grep -qE "error|failed|cancel" && exit 1
+sleep 30
+done
+mkdir -p bundle/text_adaptation
+kaggle kernels output "￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼{{ job.status }}" == "success" ]; then
+TEXT="✅ [text_adaptation] Hoan tat ma: ￼
+￼
+￼
+￼
+curl -s -X POST "https://api.telegram.org/bot${TG_KEY}/sendMessage" \
+￼{TG_DEST}" 
+-d text="$TEXT"
+mastering-run:
+needs: adaptation-run
+if: {{ always() && !cancelled() && (inputs.run_scope == 'all' || (inputs.run_scope == 'single' && inputs.focus_module == 'vocal_mix')) && (inputs.run_scope != 'all' || needs.adaptation-run.result == 'success') }}
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+curl -s -X POST "https://api.telegram.org/bot${TG_KEY}/sendMessage" \
+-d chat_id="${TG_DEST}" \
+￼
+- name: Inject runtime params & sync note
+￼
+￼
+{
+￼
+￼
+￼{{ inputs.voice_style }}"
+}
+EOF
+pip install -q kaggle
+kaggle kernels push -p modules/vocal_mix
+TARGET="${{ secrets.KEY_HOLDER_C }}/vocal-mastering-note"
+for i in ￼
+￼(kaggle kernels status "$TARGET" | tr '[:upper:]' '[:lower:]')
+echo "Check $i:$STATE"
+echo "$STATE" | grep -q "complete" && break
+echo "$STATE" | grep -qE "error|failed|cancel" && exit 1
+sleep 30
+done
+mkdir -p bundle/vocal_mix
+kaggle kernels output "￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼
+￼{{ job.status }}" == "success" ]; then
+TEXT="🎉 [vocal_mix] Hoan tat toan bo ma: ￼
+￼
+￼
+￼
+curl -s -X POST "https://api.telegram.org/bot${TG_KEY}/sendMessage" \
+￼{TG_DEST}" 
+-d text="$TEXT"
