@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Media Studio · Remote Controller</title>
+  <style>
+    :root {
+      --bg: #060b16;
+      --surface: #0e1628;
+      --surface-elevated: #15213b;
+      --border: #233354;
+      --border-active: #3b82f6;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --teal: #10b981;
+      --teal-dim: rgba(16, 185, 129, 0.14);
+      --err: #f87171;
+      --err-dim: rgba(248, 113, 113, 0.14);
+      --warn: #fbbf24;
+      --warn-dim: rgba(251, 191, 36, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px 14px 44px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 85% 0%, rgba(59, 130, 246, 0.16), transparent 45%),
+        radial-gradient(circle at 10% 15%, rgba(16, 185, 129, 0.10), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .shell {
+      max-width: 540px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: linear-gradient(145deg, #131e36 0%, #0c1426 100%);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .conn-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--muted);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      white-space: nowrap;
+    }
+
+    .conn-badge .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .conn-badge.verified {
+      background: var(--teal-dim);
+      color: var(--teal);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .conn-badge.error {
+      background: var(--err-dim);
+      color: var(--err);
+      border-color: rgba(248, 113, 113, 0.35);
+    }
+
+    .gear-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .gear-btn.active {
+      border-color: var(--primary);
+      background: rgba(59, 130, 246, 0.18);
+      color: #93c5fd;
+    }
+
+    .config-drawer {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+    }
+
+    .config-drawer.open {
+      display: block;
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .drawer-head h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .close-link {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 6px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      margin: 0 0 14px;
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .tag {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+
+    .tag.live {
+      color: var(--warn);
+      background: var(--warn-dim);
+      border-color: rgba(251, 191, 36, 0.35);
+    }
+
+    .tag.done {
+      color: var(--teal);
+      background: var(--teal-dim);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .tag.fail {
+      color: var(--err);
+      background: var(--err-dim);
+      border-color: rgba(248, 113, 113, 0.35);
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 13px 14px;
+      font-size: 15px;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--border-active);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .chip-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .chip {
+      padding: 11px 8px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .chip.selected {
+      color: #ffffff;
+      border-color: var(--primary);
+      background: rgba(59, 130, 246, 0.2);
+    }
+
+    /* Customizer Controls inside Config Drawer */
+    .custom-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 13px;
+      margin-bottom: 14px;
+    }
+
+    .custom-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #93c5fd;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .color-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .color-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 7px 9px;
+      border-radius: 11px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      color: #cbd5e1;
+    }
+
+    .color-item input[type="color"] {
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .range-row {
+      margin-bottom: 10px;
+    }
+
+    .range-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .range-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: #cbd5e1;
+      margin-bottom: 4px;
+    }
+
+    .range-head span.val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: #93c5fd;
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      padding: 4px 0;
+      background: transparent;
+      border: none;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .btn-reset-style {
+      width: 100%;
+      margin-top: 8px;
+      padding: 9px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .module-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .mod-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 13px 14px;
+      transition: border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .mod-card.running {
+      border-color: rgba(251, 191, 36, 0.55);
+      background: rgba(251, 191, 36, 0.04);
+    }
+
+    .mod-card.success {
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+
+    .mod-card.failure {
+      border-color: rgba(248, 113, 113, 0.5);
+    }
+
+    .mod-card.skipped {
+      opacity: 0.42;
+    }
+
+    .mod-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .mod-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #93c5fd;
+    }
+
+    .mod-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-elevated);
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+
+    .mod-pill.running {
+      background: var(--warn-dim);
+      color: var(--warn);
+    }
+
+    .mod-pill.success {
+      background: var(--teal-dim);
+      color: var(--teal);
+    }
+
+    .mod-pill.failure {
+      background: var(--err-dim);
+      color: var(--err);
+    }
+
+    .mod-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--surface-elevated);
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      border-radius: 999px;
+      transition: width 0.35s ease, background 0.25s ease;
+    }
+
+    .progress-fill.running {
+      background: var(--warn);
+    }
+
+    .progress-fill.success {
+      background: var(--teal);
+    }
+
+    .progress-fill.failure {
+      background: var(--err);
+    }
+
+    .step-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-top: 6px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.16);
+    }
+
+    .step-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .step-row .s-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .step-row .s-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .step-row.in_progress {
+      color: var(--warn);
+      font-weight: 600;
+    }
+
+    .step-row.completed {
+      color: #cbd5e1;
+    }
+
+    .step-row.failed {
+      color: var(--err);
+      font-weight: 600;
+    }
+
+    .s-meta {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .nb-detail {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      color: #cbd5e1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #ffffff;
+    }
+
+    .btn-verify {
+      background: #0d9488;
+      margin-top: 4px;
+    }
+
+    .btn-launch {
+      background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+      box-shadow: 0 8px 22px rgba(37, 99, 235, 0.35);
+      font-size: 16px;
+      padding: 16px;
+    }
+
+    .btn-launch:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-mini {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: #e2e8f0;
+      padding: 6px 10px;
+      border-radius: 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .feedback {
+      margin-top: 14px;
+      padding: 13px 14px;
+      border-radius: 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .ok { color: var(--teal); font-weight: 600; }
+    .err { color: var(--err); font-weight: 600; }
+    .warn { color: var(--warn); font-weight: 600; }
+
+    .verify-msg {
+      margin-top: 10px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .hint {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+  <link rel="stylesheet" href="./studio-theme.css" />
+</head>
+<body>
+  <div class="shell">
+    <div class="topbar">
+      <div class="brand">
+        <h1>Media Studio</h1>
+        <p id="repoLabel">Chưa cấu hình kết nối</p>
+      </div>
+      <div class="topbar-right">
+        <span id="connBadge" class="conn-badge">
+          <span class="dot"></span>
+          <span id="connText">Chưa xác minh</span>
+        </span>
+        <button id="toggleConfigBtn" class="gear-btn" type="button" aria-label="Mở cấu hình">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="configDrawer" class="config-drawer">
+      <div class="drawer-head">
+        <h2>Cấu hình Repo, Token &amp; Giao diện</h2>
+        <button id="closeConfigBtn" class="close-link" type="button">Thu gọn</button>
+      </div>
+
+      <div class="field grid-2">
+        <div>
+          <label for="owner">GitHub Owner</label>
+          <input id="owner" type="text" placeholder="username" autocomplete="off" />
+        </div>
+        <div>
+          <label for="repo">Repository</label>
+          <input id="repo" type="text" value="media-workbench-ui" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="field grid-2">
+        <div>
+          <label for="workflow">Tệp Workflow</label>
+          <input id="workflow" type="text" value="workbench-dispatch.yml" autocomplete="off" />
+        </div>
+        <div>
+          <label for="branch">Nhánh (Branch)</label>
+          <input id="branch" type="text" value="main" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="token">Personal Access Token</label>
+        <input id="token" type="password" placeholder="github_pat_... hoặc ghp_..." autocomplete="off" />
+      </div>
+
+      <!-- Tùy biến trực tiếp màu sắc, độ bo góc, kính mờ & cỡ chữ -->
+      <div class="custom-box">
+        <div class="custom-title">
+          <span>Tùy chỉnh giao diện trực tiếp</span>
+          <span class="tag">Tự lưu</span>
+        </div>
+
+        <div class="field">
+          <label>Chủ đề mẫu (Preset)</label>
+          <div class="theme-picker" id="themePicker">
+            <button type="button" class="theme-opt active" data-theme-val="">
+              <span class="theme-swatch" style="background:#3b82f6;"></span>
+              <span>Deep Cobalt</span>
+            </button>
+            <button type="button" class="theme-opt" data-theme-val="cinema-obsidian">
+              <span class="theme-swatch" style="background:#f59e0b;"></span>
+              <span>Cinema Obsidian</span>
+            </button>
+            <button type="button" class="theme-opt" data-theme-val="nord-slate">
+              <span class="theme-swatch" style="background:#0ea5e9;"></span>
+              <span>Nord Slate</span>
+            </button>
+            <button type="button" class="theme-opt" data-theme-val="emerald-studio">
+              <span class="theme-swatch" style="background:#10b981;"></span>
+              <span>Emerald Studio</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="color-grid">
+          <div class="color-item">
+            <span>Nền</span>
+            <input id="pickBg" type="color" value="#060b16" aria-label="Màu nền" />
+          </div>
+          <div class="color-item">
+            <span>Thẻ</span>
+            <input id="pickSurface" type="color" value="#0e1628" aria-label="Màu thẻ" />
+          </div>
+          <div class="color-item">
+            <span>Nhấn</span>
+            <input id="pickPrimary" type="color" value="#3b82f6" aria-label="Màu nhấn" />
+          </div>
+        </div>
+
+        <div class="range-row">
+          <div class="range-head">
+            <span>Độ bo góc thẻ</span>
+            <span id="radiusVal" class="val">20px</span>
+          </div>
+          <input id="rangeRadius" type="range" min="8" max="32" step="1" value="20" />
+        </div>
+
+        <div class="range-row">
+          <div class="range-head">
+            <span>Độ mờ kính (Blur)</span>
+            <span id="blurVal" class="val">14px</span>
+          </div>
+          <input id="rangeBlur" type="range" min="0" max="28" step="1" value="14" />
+        </div>
+
+        <div class="range-row">
+          <div class="range-head">
+            <span>Cỡ chữ giao diện</span>
+            <span id="fontScaleVal" class="val">100%</span>
+          </div>
+          <input id="rangeFontScale" type="range" min="88" max="116" step="2" value="100" />
+        </div>
+
+        <div class="field" style="margin-top:10px;">
+          <label for="densitySelect">Mật độ hiển thị</label>
+          <select id="densitySelect">
+            <option value="">Tiêu chuẩn (Thoáng rộng)</option>
+            <option value="compact">Thu gọn (Tối ưu màn hình nhỏ)</option>
+          </select>
+        </div>
+
+        <button id="resetStyleBtn" class="btn-reset-style" type="button">
+          Khôi phục giao diện mặc định
+        </button>
+      </div>
+
+      <button id="verifyBtn" class="btn btn-verify" type="button">
+        Xác minh kết nối Repo &amp; Token
+      </button>
+
+      <div id="verifyMsg" class="verify-msg">
+        Nhập thông tin repo và token rồi nhấn "Xác minh kết nối". Dữ liệu chỉ lưu cục bộ trên trình duyệt này.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Tạo phiên xử lý video</span>
+        <span class="tag">Khởi chạy từ xa</span>
+      </div>
+
+      <div class="field">
+        <label for="videoUrl">Link tải video nguồn</label>
+        <input
+          id="videoUrl"
+          type="url"
+          inputmode="url"
+          placeholder="https://..."
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="field">
+        <label>Phương thức trích xuất văn bản</label>
+        <div class="chip-group" id="captureChips">
+          <button type="button" class="chip selected" data-val="hybrid">OCR + ASR</button>
+          <button type="button" class="chip" data-val="ocr_only">Chỉ OCR</button>
+          <button type="button" class="chip" data-val="asr_only">Chỉ ASR</button>
+        </div>
+      </div>
+
+      <div class="field grid-2">
+        <div>
+          <label for="targetLang">Ngôn ngữ đích</label>
+          <select id="targetLang">
+            <option value="vi">Tiếng Việt</option>
+            <option value="en">Tiếng Anh</option>
+            <option value="ja">Tiếng Nhật</option>
+            <option value="ko">Tiếng Hàn</option>
+          </select>
+        </div>
+        <div>
+          <label for="voiceStyle">Phong cách giọng đọc</label>
+          <select id="voiceStyle">
+            <option value="cinematic">Điện ảnh tự nhiên</option>
+            <option value="narrative">Thuyết minh trầm</option>
+            <option value="dynamic">Sôi nổi rõ nét</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field grid-2">
+        <div>
+          <label for="runScope">Phạm vi thực thi</label>
+          <select id="runScope">
+            <option value="all">Toàn bộ luồng</option>
+            <option value="single">Một khối riêng</option>
+          </select>
+        </div>
+        <div>
+          <label for="packCode">Mã gói (tự sinh nếu trống)</label>
+          <input id="packCode" type="text" placeholder="Tự động tạo" />
+        </div>
+      </div>
+
+      <div class="field" id="singleFocusWrap" style="display:none;">
+        <label for="focusModule">Khối cần chạy riêng</label>
+        <select id="focusModule">
+          <option value="acoustic-transcript">acoustic-transcript (Trích xuất phụ đề)</option>
+          <option value="editorial-adaptation">editorial-adaptation (Biên tập &amp; chuyển ngữ)</option>
+          <option value="vocal-mastering">vocal-mastering (Tổng hợp giọng &amp; hòa âm)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Tiến độ xử lý trong Notebook</span>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span id="liveSyncTag" class="tag">Chờ chạy</span>
+          <button id="refreshNowBtn" class="btn-mini" type="button">Làm mới</button>
+        </div>
+      </div>
+
+      <div id="moduleProgressList" class="module-list"></div>
+    </div>
+
+    <button id="launchBtn" class="btn btn-launch" type="button">
+      Khởi chạy Workflow &amp; Notebook
+    </button>
+
+    <div id="feedbackBox" class="feedback">
+      Nhập link tải video và chọn tùy chọn phía trên, sau đó nhấn "Khởi chạy Workflow &amp; Notebook".
+    </div>
+
+    <p class="hint">
+      Hệ thống tự động theo dõi từng bước đồng bộ, đẩy notebook, trạng thái chạy trên notebook và tải gói kết quả theo thời gian thực.
+    </p>
+  </div>
+
+  <script>
+    const CONFIG_KEYS = ["owner", "repo", "workflow", "branch", "token"];
+    const OPTION_KEYS = ["targetLang", "voiceStyle", "runScope", "focusModule"];
+
+    const THEME_DEFAULTS = {
+      "": { bg: "#060b16", surface: "#0e1628", primary: "#3b82f6" },
+      "cinema-obsidian": { bg: "#070709", surface: "#121218", primary: "#f59e0b" },
+      "nord-slate": { bg: "#0f172a", surface: "#1e293b", primary: "#0ea5e9" },
+      "emerald-studio": { bg: "#04100d", surface: "#091b17", primary: "#10b981" }
+    };
+
+    const MODULES = [
+      {
+        key: "acoustic-transcript",
+        jobName: "acoustic-run",
+        title: "acoustic-transcript · Trích xuất phụ đề",
+        desc: "RapidOCR + Whisper + Pyannote"
+      },
+      {
+        key: "editorial-adaptation",
+        jobName: "adaptation-run",
+        title: "editorial-adaptation · Biên tập & chuyển ngữ",
+        desc: "Chuyển ngữ & căn nhịp thoại"
+      },
+      {
+        key: "vocal-mastering",
+        jobName: "mastering-run",
+        title: "vocal-mastering · Tổng hợp giọng & hòa âm",
+        desc: "Giọng đọc & hòa âm nền"
+      }
+    ];
+
+    let selectedCapture = localStorage.getItem("ms_captureMode") || "hybrid";
+    let verifiedSignature = "";
+    let activeRunId = localStorage.getItem("ms_activeRunId") || "";
+    let activePackCode = localStorage.getItem("ms_activePackCode") || "";
+    let pollTimer = null;
+
+    function applyTheme(themeVal, syncPickers = true) {
+      if (themeVal) {
+        document.documentElement.setAttribute("data-theme", themeVal);
+      } else {
+        document.documentElement.removeAttribute("data-theme");
+      }
+      localStorage.setItem("ms_ui_theme", themeVal || "");
+      document.querySelectorAll("#themePicker .theme-opt").forEach((btn) => {
+        btn.classList.toggle("active", (btn.dataset.themeVal || "") === (themeVal || ""));
+      });
+
+      if (syncPickers) {
+        const preset = THEME_DEFAULTS[themeVal || ""] || THEME_DEFAULTS[""];
+        localStorage.removeItem("ms_custom_bg");
+        localStorage.removeItem("ms_custom_surface");
+        localStorage.removeItem("ms_custom_primary");
+        document.documentElement.style.removeProperty("--bg");
+        document.documentElement.style.removeProperty("--surface");
+        document.documentElement.style.removeProperty("--primary");
+        document.documentElement.style.removeProperty("--border-active");
+        document.documentElement.style.removeProperty("--primary-soft");
+        document.getElementById("pickBg").value = preset.bg;
+        document.getElementById("pickSurface").value = preset.surface;
+        document.getElementById("pickPrimary").value = preset.primary;
+      }
+    }
+
+    function applyCustomColors(bg, surface, primary) {
+      if (bg) {
+        document.documentElement.style.setProperty("--bg", bg);
+        localStorage.setItem("ms_custom_bg", bg);
+        document.getElementById("pickBg").value = bg;
+      }
+      if (surface) {
+        document.documentElement.style.setProperty("--surface", surface);
+        localStorage.setItem("ms_custom_surface", surface);
+        document.getElementById("pickSurface").value = surface;
+      }
+      if (primary) {
+        document.documentElement.style.setProperty("--primary", primary);
+        document.documentElement.style.setProperty("--border-active", primary);
+        document.documentElement.style.setProperty("--primary-soft", `${primary}30`);
+        localStorage.setItem("ms_custom_primary", primary);
+        document.getElementById("pickPrimary").value = primary;
+      }
+    }
+
+    function applyRadius(px) {
+      const val = Number(px) || 20;
+      document.documentElement.style.setProperty("--radius-card", `${val}px`);
+      document.documentElement.style.setProperty("--radius-subcard", `${Math.max(8, val - 5)}px`);
+      document.getElementById("rangeRadius").value = String(val);
+      document.getElementById("radiusVal").textContent = `${val}px`;
+      localStorage.setItem("ms_ui_radius", String(val));
+    }
+
+    function applyBlur(px) {
+      const val = Number(px) ?? 14;
+      document.documentElement.style.setProperty("--blur-glass", `${val}px`);
+      document.getElementById("rangeBlur").value = String(val);
+      document.getElementById("blurVal").textContent = `${val}px`;
+      localStorage.setItem("ms_ui_blur", String(val));
+    }
+
+    function applyFontScale(pct) {
+      const val = Number(pct) || 100;
+      document.documentElement.style.fontSize = `${val}%`;
+      document.getElementById("rangeFontScale").value = String(val);
+      document.getElementById("fontScaleVal").textContent = `${val}%`;
+      localStorage.setItem("ms_ui_font_scale", String(val));
+    }
+
+    function applyDensity(densityVal) {
+      if (densityVal) {
+        document.documentElement.setAttribute("data-density", densityVal);
+      } else {
+        document.documentElement.removeAttribute("data-density");
+      }
+      localStorage.setItem("ms_ui_density", densityVal || "");
+      document.getElementById("densitySelect").value = densityVal || "";
+    }
+
+    const savedTheme = localStorage.getItem("ms_ui_theme") || "";
+    const hasCustomColors =
+      localStorage.getItem("ms_custom_bg") ||
+      localStorage.getItem("ms_custom_surface") ||
+      localStorage.getItem("ms_custom_primary");
+
+    applyTheme(savedTheme, !hasCustomColors);
+    if (hasCustomColors) {
+      applyCustomColors(
+        localStorage.getItem("ms_custom_bg") || "",
+        localStorage.getItem("ms_custom_surface") || "",
+        localStorage.getItem("ms_custom_primary") || ""
+      );
+    }
+    applyRadius(localStorage.getItem("ms_ui_radius") || "20");
+    applyBlur(localStorage.getItem("ms_ui_blur") || "14");
+    applyFontScale(localStorage.getItem("ms_ui_font_scale") || "100");
+    applyDensity(localStorage.getItem("ms_ui_density") || "");
+
+    document.querySelectorAll("#themePicker .theme-opt").forEach((btn) => {
+      btn.addEventListener("click", () => applyTheme(btn.dataset.themeVal || "", true));
+    });
+
+    ["pickBg", "pickSurface", "pickPrimary"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", () => {
+        applyCustomColors(
+          document.getElementById("pickBg").value,
+          document.getElementById("pickSurface").value,
+          document.getElementById("pickPrimary").value
+        );
+      });
+    });
+
+    document.getElementById("rangeRadius").addEventListener("input", (e) => applyRadius(e.target.value));
+    document.getElementById("rangeBlur").addEventListener("input", (e) => applyBlur(e.target.value));
+    document.getElementById("rangeFontScale").addEventListener("input", (e) => applyFontScale(e.target.value));
+    document.getElementById("densitySelect").addEventListener("change", (e) => applyDensity(e.target.value));
+
+    document.getElementById("resetStyleBtn").addEventListener("click", () => {
+      [
+        "ms_ui_theme", "ms_custom_bg", "ms_custom_surface", "ms_custom_primary",
+        "ms_ui_radius", "ms_ui_blur", "ms_ui_font_scale", "ms_ui_density"
+      ].forEach((k) => localStorage.removeItem(k));
+      document.documentElement.style.cssText = "";
+      applyTheme("", false);
+      const def = THEME_DEFAULTS[""];
+      document.getElementById("pickBg").value = def.bg;
+      document.getElementById("pickSurface").value = def.surface;
+      document.getElementById("pickPrimary").value = def.primary;
+      applyRadius(20);
+      applyBlur(14);
+      applyFontScale(100);
+      applyDensity("");
+    });
+
+    function makeAutoCode() {
+      const d = new Date();
+      const p = (n) => String(n).padStart(2, "0");
+      return `pkg_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+    }
+
+    function isHttpUrl(val) {
+      try {
+        const u = new URL(val);
+        return u.protocol === "http:" || u.protocol === "https:";
+      } catch {
+        return false;
+      }
+    }
+
+    function getConfig() {
+      return {
+        owner: document.getElementById("owner").value.trim(),
+        repo: document.getElementById("repo").value.trim(),
+        workflow: document.getElementById("workflow").value.trim(),
+        branch: document.getElementById("branch").value.trim() || "main",
+        token: document.getElementById("token").value.trim()
+      };
+    }
+
+    function currentSignature() {
+      const c = getConfig();
+      return `${c.owner}|${c.repo}|${c.workflow}|${c.branch}|${c.token}`;
+    }
+
+    function setConnectionUI(state, label) {
+      const badge = document.getElementById("connBadge");
+      const text = document.getElementById("connText");
+      badge.className = "conn-badge" + (state ? " " + state : "");
+      text.textContent = label;
+    }
+
+    function updateHeaderRepo() {
+      const { owner, repo, branch } = getConfig();
+      document.getElementById("repoLabel").textContent =
+        owner && repo ? `${owner}/${repo} (${branch})` : "Chưa cấu hình kết nối";
+    }
+
+    function formatStepLabel(stepName) {
+      const map = {
+        "Set up job": "Khởi tạo môi trường",
+        "Run actions/checkout@v4": "Tải mã nguồn từ repo",
+        "Run actions/setup-python@v5": "Thiết lập Python 3.11",
+        "Ping start": "Gửi thông báo bắt đầu (Telegram)",
+        "Inject runtime params & sync note": "Ghi tham số & chạy Notebook",
+        "Upload pack-acoustic-transcript": "Tải gói kết quả phụ đề",
+        "Upload pack-editorial-adaptation": "Tải gói kết quả biên tập",
+        "Upload pack-vocal-mastering": "Tải gói kết quả hòa âm",
+        "Ping end": "Gửi thông báo kết thúc (Telegram)",
+        "Complete job": "Hoàn tất phần chạy"
+      };
+      if (map[stepName]) return map[stepName];
+      if (stepName && stepName.startsWith("Upload ")) return "Tải gói kết quả đầu ra";
+      return stepName || "Đang xử lý";
+    }
+
+    function calcModuleProgress(job, enabled) {
+      if (!enabled) {
+        return { pct: 0, stateClass: "skipped", badgeText: "Bỏ qua", summary: "Không nằm trong phạm vi chạy hiện tại" };
+      }
+      if (!job) {
+        return { pct: 0, stateClass: "", badgeText: "Chờ kích hoạt", summary: "Chờ phiên chạy hoặc bước trước hoàn tất" };
+      }
+
+      const steps = Array.isArray(job.steps) ? job.steps : [];
+      const totalSteps = steps.length || 1;
+      const completedCount = steps.filter((s) => s.status === "completed").length;
+      const activeStep = steps.find((s) => s.status === "in_progress");
+
+      if (job.status === "completed") {
+        if (job.conclusion === "success") {
+          return { pct: 100, stateClass: "success", badgeText: "Hoàn tất", summary: "Notebook đã chạy xong và xuất gói kết quả" };
+        }
+        if (job.conclusion === "skipped") {
+          return { pct: 0, stateClass: "skipped", badgeText: "Bỏ qua", summary: "Bỏ qua do điều kiện thực thi" };
+        }
+        const failStep = steps.find((s) => s.conclusion === "failure");
+        const failLabel = failStep ? formatStepLabel(failStep.name) : "Lỗi thực thi";
+        return {
+          pct: Math.max(15, Math.round((completedCount / totalSteps) * 100)),
+          stateClass: "failure",
+          badgeText: `Lỗi (${job.conclusion || "failed"})`,
+          summary: `Dừng tại bước: ${failLabel}`
+        };
+      }
+
+      if (job.status === "in_progress" || job.status === "queued") {
+        const pct = Math.max(8, Math.min(95, Math.round(((completedCount + (activeStep ? 0.5 : 0.15)) / totalSteps) * 100)));
+        const curName = activeStep ? formatStepLabel(activeStep.name) : "Đang xếp hàng trên runner";
+        return {
+          pct,
+          stateClass: "running",
+          badgeText: job.status === "queued" ? "Đang chờ" : "Đang chạy",
+          summary: `Bước hiện tại: ${curName}`
+        };
+      }
+
+      return { pct: 0, stateClass: "", badgeText: job.status || "Chờ", summary: "Đang cập nhật..." };
+    }
+
+    function renderProgressCards(jobsByName = {}, runInfo = null) {
+      const container = document.getElementById("moduleProgressList");
+      const scope = document.getElementById("runScope").value;
+      const focus = document.getElementById("focusModule").value;
+
+      container.innerHTML = MODULES.map((mod) => {
+        const enabled = scope === "all" || (scope === "single" && focus === mod.key);
+        const job = jobsByName[mod.jobName] || null;
+        const prog = calcModuleProgress(job, enabled);
+
+        const steps = Array.isArray(job?.steps) ? job.steps : [];
+        const visibleSteps = steps.filter((s) => !s.name.startsWith("Post Run "));
+
+        const stepsHtml = visibleSteps.length
+          ? `<div class="step-list">${visibleSteps.map((st) => {
+              let rowClass = "";
+              let icon = "○";
+              let statusText = "Chờ";
+              if (st.status === "in_progress") {
+                rowClass = "in_progress";
+                icon = "⏳";
+                statusText = "Đang chạy";
+              } else if (st.status === "completed") {
+                if (st.conclusion === "failure") {
+                  rowClass = "failed";
+                  icon = "❌";
+                  statusText = "Lỗi";
+                } else if (st.conclusion === "skipped") {
+                  icon = "–";
+                  statusText = "Bỏ qua";
+                } else {
+                  rowClass = "completed";
+                  icon = "✅";
+                  statusText = "Xong";
+                }
+              }
+              return `<div class="step-row ${rowClass}">
+                <span class="s-left"><span>${icon}</span><span class="s-name">${formatStepLabel(st.name)}</span></span>
+                <span class="s-meta">${statusText}</span>
+              </div>`;
+            }).join("")}</div>`
+          : "";
+
+        const syncStep = steps.find((s) => s.name === "Inject runtime params & sync note");
+        let nbBoxHtml = "";
+        if (enabled && job && (syncStep || job.status === "in_progress" || job.status === "completed")) {
+          const nbPhase = !syncStep
+            ? "Chờ khởi tạo bước đồng bộ Notebook"
+            : syncStep.status === "in_progress"
+              ? "Đang ghi runtime_params.json, đẩy code lên Notebook & theo dõi trạng thái..."
+              : syncStep.conclusion === "success"
+                ? "Notebook đã hoàn tất chu trình và tải gói kết quả về runner."
+                : syncStep.conclusion === "failure"
+                  ? "Lỗi trong quá trình đẩy/chạy Notebook hoặc tải kết quả (xem chi tiết log trên GitHub Actions)."
+                  : "Chờ thực thi đồng bộ Notebook.";
+
+          const runMeta = runInfo
+            ? `Gói: ${activePackCode || "—"} · Phiên #${runInfo.run_number || runInfo.id}`
+            : `Gói: ${activePackCode || "—"}`;
+
+          nbBoxHtml = `<div class="nb-detail">${runMeta}
+${nbPhase}</div>`;
+        }
+
+        return `<div class="mod-card ${prog.stateClass}">
+          <div class="mod-head">
+            <span class="mod-name">${mod.title}</span>
+            <span class="mod-pill ${prog.stateClass}">${prog.badgeText}</span>
+          </div>
+          <div class="mod-sub">${mod.desc} · ${prog.summary}</div>
+          <div class="progress-track">
+            <div class="progress-fill ${prog.stateClass}" style="width:${prog.pct}%"></div>
+          </div>
+          ${stepsHtml}
+          ${nbBoxHtml}
+        </div>`;
+      }).join("");
+    }
+
+    function setSyncTag(cls, text) {
+      const el = document.getElementById("liveSyncTag");
+      el.className = "tag" + (cls ? " " + cls : "");
+      el.textContent = text;
+    }
+
+    function selectCaptureChip(val) {
+      selectedCapture = val;
+      localStorage.setItem("ms_captureMode", val);
+      document.querySelectorAll("#captureChips .chip").forEach((el) => {
+        el.classList.toggle("selected", el.dataset.val === val);
+      });
+    }
+
+    function stopPolling() {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    async function pollWorkflowRun() {
+      const { owner, repo, workflow, token } = getConfig();
+      if (!owner || !repo || !workflow || !token || !activeRunId) return;
+
+      const headers = {
+        "Authorization": `Bearer ${token}`,
+        "Accept": "application/vnd.github+json"
+      };
+
+      try {
+        const runResp = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/runs/${encodeURIComponent(activeRunId)}`,
+          { headers }
+        );
+        if (!runResp.ok) return;
+        const runData = await runResp.json();
+
+        const jobsResp = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/runs/${encodeURIComponent(activeRunId)}/jobs?per_page=30`,
+          { headers }
+        );
+        const jobsData = jobsResp.ok ? await jobsResp.json() : { jobs: [] };
+
+        const jobsByName = {};
+        for (const j of (jobsData.jobs || [])) {
+          jobsByName[j.name] = j;
+        }
+
+        renderProgressCards(jobsByName, runData);
+
+        if (runData.status === "completed") {
+          stopPolling();
+          if (runData.conclusion === "success") {
+            setSyncTag("done", "Hoàn tất");
+          } else {
+            setSyncTag("fail", `Lỗi (${runData.conclusion || "failed"})`);
+          }
+        } else {
+          setSyncTag("live", "Đang theo dõi");
+        }
+      } catch {
+      }
+    }
+
+    async function findAndTrackLatestRun(maxAttempts = 10) {
+      const { owner, repo, workflow, token } = getConfig();
+      if (!owner || !repo || !workflow || !token) return;
+
+      const headers = {
+        "Authorization": `Bearer ${token}`,
+        "Accept": "application/vnd.github+json"
+      };
+
+      setSyncTag("live", "Đang tìm phiên...");
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          const resp = await fetch(
+            `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(workflow)}/runs?event=workflow_dispatch&per_page=5`,
+            { headers }
+          );
+          if (resp.ok) {
+            const data = await resp.json();
+            const latest = (data.workflow_runs || [])[0];
+            if (latest && (!activeRunId || String(latest.id) !== String(activeRunId) || latest.status !== "completed")) {
+              activeRunId = String(latest.id);
+              localStorage.setItem("ms_activeRunId", activeRunId);
+              await pollWorkflowRun();
+              stopPolling();
+              if (latest.status !== "completed") {
+                pollTimer = setInterval(pollWorkflowRun, 6000);
+              }
+              return;
+            }
+          }
+        } catch {
+        }
+        await new Promise((r) => setTimeout(r, 2500));
+      }
+      setSyncTag("live", "Đang chờ cập nhật");
+      stopPolling();
+      pollTimer = setInterval(pollWorkflowRun, 6000);
+    }
+
+    CONFIG_KEYS.forEach((k) => {
+      const saved = localStorage.getItem("ms_cfg_" + k);
+      if (saved !== null) document.getElementById(k).value = saved;
+      document.getElementById(k).addEventListener("input", (e) => {
+        localStorage.setItem("ms_cfg_" + k, e.target.value.trim());
+        verifiedSignature = "";
+        setConnectionUI("", "Chưa xác minh");
+        updateHeaderRepo();
+      });
+    });
+
+    OPTION_KEYS.forEach((k) => {
+      const saved = localStorage.getItem("ms_opt_" + k);
+      if (saved !== null) document.getElementById(k).value = saved;
+      document.getElementById(k).addEventListener("change", (e) => {
+        localStorage.setItem("ms_opt_" + k, e.target.value);
+        document.getElementById("singleFocusWrap").style.display =
+          document.getElementById("runScope").value === "single" ? "block" : "none";
+        renderProgressCards();
+      });
+    });
+
+    document.querySelectorAll("#captureChips .chip").forEach((btn) => {
+      btn.addEventListener("click", () => selectCaptureChip(btn.dataset.val));
+    });
+
+    document.getElementById("singleFocusWrap").style.display =
+      document.getElementById("runScope").value === "single" ? "block" : "none";
+
+    selectCaptureChip(selectedCapture);
+    updateHeaderRepo();
+    renderProgressCards();
+
+    if (activeRunId) {
+      pollWorkflowRun();
+      pollTimer = setInterval(pollWorkflowRun, 8000);
+    }
+
+    document.getElementById("refreshNowBtn").addEventListener("click", () => {
+      if (activeRunId) {
+        pollWorkflowRun();
+      } else {
+        findAndTrackLatestRun(3);
+      }
+    });
+
+    const initCfg = getConfig();
+    if (!initCfg.owner || !initCfg.repo || !initCfg.workflow || !initCfg.token) {
+      document.getElementById("configDrawer").classList.add("open");
+      document.getElementById("toggleConfigBtn").classList.add("active");
+    }
+
+    document.getElementById("toggleConfigBtn").addEventListener("click", () => {
+      const drawer = document.getElementById("configDrawer");
+      const btn = document.getElementById("toggleConfigBtn");
+      const isOpen = drawer.classList.toggle("open");
+      btn.classList.toggle("active", isOpen);
+    });
+
+    document.getElementById("closeConfigBtn").addEventListener("click", () => {
+      document.getElementById("configDrawer").classList.remove("open");
+      document.getElementById("toggleConfigBtn").classList.remove("active");
+    });
+
+    async function verifyConnection(collapseOnSuccess = false) {
+      const verifyMsg = document.getElementById("verifyMsg");
+      const { owner, repo, workflow, token } = getConfig();
+
+      if (!owner || !repo || !workflow || !token) {
+        verifiedSignature = "";
+        setConnectionUI("error", "Thiếu cấu hình");
+        verifyMsg.innerHTML = `<span class="err">Thiếu thông tin:</span> Vui lòng nhập đầy đủ GitHub Owner, Repository, Workflow, Nhánh và Token.`;
+        document.getElementById("configDrawer").classList.add("open");
+        document.getElementById("toggleConfigBtn").classList.add("active");
+        return false;
+      }
+
+      setConnectionUI("", "Đang kiểm tra...");
+      verifyMsg.innerHTML = `<span class="warn">Đang xác minh quyền truy cập repository và workflow...</span>`;
+
+      const headers = {
+        "Authorization": `Bearer ${token}`,
+        "Accept": "application/vnd.github+json"
+      };
+
+      try {
+        const repoResp = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
+          { headers }
+        );
+        if (!repoResp.ok) {
+          verifiedSignature = "";
+          const errText = await repoResp.text();
+          setConnectionUI("error", `Lỗi ${repoResp.status}`);
+          verifyMsg.innerHTML = `<span class="err">Không truy cập được repository (${repoResp.status}):</span>
+${errText}`;
+          return false;
+        }
+        const repoData = await repoResp.json();
+
+        const wfResp = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(workflow)}`,
+          { headers }
+        );
+        if (!wfResp.ok) {
+          verifiedSignature = "";
+          const wfErr = await wfResp.text();
+          setConnectionUI("error", "Sai workflow");
+          verifyMsg.innerHTML = `<span class="err">Không tìm thấy workflow "${workflow}" (${wfResp.status}):</span>
+${wfErr}`;
+          return false;
+        }
+        const wfData = await wfResp.json();
+
+        verifiedSignature = currentSignature();
+        setConnectionUI("verified", "Đã xác minh");
+        verifyMsg.innerHTML =
+          `<span class="ok">Kết nối hợp lệ!</span>
+` +
+          `Repository: ${repoData.full_name} (${repoData.private ? "Private" : "Public"})
+` +
+          `Workflow: ${wfData.name} · Trạng thái: ${wfData.state}`;
+
+        if (collapseOnSuccess) {
+          setTimeout(() => {
+            document.getElementById("configDrawer").classList.remove("open");
+            document.getElementById("toggleConfigBtn").classList.remove("active");
+          }, 500);
+        }
+        return true;
+      } catch (err) {
+        verifiedSignature = "";
+        setConnectionUI("error", "Lỗi mạng");
+        verifyMsg.innerHTML = `<span class="err">Lỗi kết nối mạng:</span> ${err.message}`;
+        return false;
+      }
+    }
+
+    document.getElementById("verifyBtn").addEventListener("click", () => {
+      verifyConnection(true);
+    });
+
+    document.getElementById("launchBtn").addEventListener("click", async () => {
+      const feedbackBox = document.getElementById("feedbackBox");
+      const launchBtn = document.getElementById("launchBtn");
+      const videoUrl = document.getElementById("videoUrl").value.trim();
+
+      if (!videoUrl || !isHttpUrl(videoUrl)) {
+        feedbackBox.innerHTML = `<span class="err">Link video không hợp lệ:</span> Vui lòng dán liên kết bắt đầu bằng <b>http://</b> hoặc <b>https://</b>.`;
+        return;
+      }
+
+      if (verifiedSignature !== currentSignature()) {
+        const ok = await verifyConnection(true);
+        if (!ok) {
+          feedbackBox.innerHTML = `<span class="err">Chưa thể khởi chạy:</span> Vui lòng hoàn tất xác minh Repo &amp; Token trong mục cấu hình.`;
+          return;
+        }
+      }
+
+      const { owner, repo, workflow, branch, token } = getConfig();
+      const packCode = document.getElementById("packCode").value.trim() || makeAutoCode();
+      const targetLang = document.getElementById("targetLang").value;
+      const voiceStyle = document.getElementById("voiceStyle").value;
+      const runScope = document.getElementById("runScope").value;
+      const focusModule = document.getElementById("focusModule").value;
+
+      activePackCode = packCode;
+      localStorage.setItem("ms_activePackCode", activePackCode);
+
+      const inputsPayload = {
+        pack_code: packCode,
+        source_url: videoUrl,
+        capture_mode: selectedCapture,
+        target_lang: targetLang,
+        voice_style: voiceStyle,
+        run_scope: runScope,
+        focus_module: focusModule
+      };
+
+      launchBtn.disabled = true;
+      setSyncTag("live", "Đang kích hoạt");
+      renderProgressCards();
+      feedbackBox.innerHTML = `<span class="warn">Đang gửi lệnh khởi chạy cho gói "${packCode}" trên nhánh "${branch}"...</span>`;
+
+      try {
+        const dispatchEndpoint =
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`;
+
+        const resp = await fetch(dispatchEndpoint, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            ref: branch,
+            inputs: inputsPayload
+          })
+        });
+
+        if (resp.status === 204) {
+          feedbackBox.innerHTML =
+            `<span class="ok">Đã khởi chạy thành công!</span>
+` +
+            `Mã gói: ${packCode} · Nhánh: ${branch}
+` +
+            `Đang tự động cập nhật tiến độ từng bước & Notebook trên giao diện...`;
+          await findAndTrackLatestRun(10);
+        } else {
+          const errBody = await resp.text();
+          setSyncTag("fail", `Lỗi ${resp.status}`);
+          feedbackBox.innerHTML = `<span class="err">Khởi chạy thất bại (${resp.status}):</span>
+${errBody}`;
+        }
+      } catch (err) {
+        setSyncTag("fail", "Lỗi mạng");
+        feedbackBox.innerHTML = `<span class="err">Lỗi kết nối khi khởi chạy:</span> ${err.message}`;
+      } finally {
+        launchBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
