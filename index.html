@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Media Studio · Remote Controller</title>
+  <style>
+    :root {
+      --bg: #060b16;
+      --surface: #0e1628;
+      --surface-elevated: #15213b;
+      --border: #233354;
+      --border-active: #3b82f6;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --teal: #10b981;
+      --teal-dim: rgba(16, 185, 129, 0.14);
+      --err: #f87171;
+      --err-dim: rgba(248, 113, 113, 0.14);
+      --warn: #fbbf24;
+      --warn-dim: rgba(251, 191, 36, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px 14px 40px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 85% 0%, rgba(59, 130, 246, 0.16), transparent 45%),
+        radial-gradient(circle at 10% 15%, rgba(16, 185, 129, 0.10), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .shell {
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: linear-gradient(145deg, #131e36 0%, #0c1426 100%);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .conn-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--muted);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      white-space: nowrap;
+    }
+
+    .conn-badge .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .conn-badge.verified {
+      background: var(--teal-dim);
+      color: var(--teal);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .conn-badge.error {
+      background: var(--err-dim);
+      color: var(--err);
+      border-color: rgba(248, 113, 113, 0.35);
+    }
+
+    .gear-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .gear-btn.active {
+      border-color: var(--primary);
+      background: rgba(59, 130, 246, 0.18);
+      color: #93c5fd;
+    }
+
+    /* Config Drawer */
+    .config-drawer {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+    }
+
+    .config-drawer.open {
+      display: block;
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .drawer-head h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .close-link {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 6px;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      margin: 0 0 14px;
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .tag {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 8px;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 13px 14px;
+      font-size: 15px;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--border-active);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* Segmented Chips */
+    .chip-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .chip {
+      padding: 11px 8px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .chip.selected {
+      color: #ffffff;
+      border-color: var(--primary);
+      background: rgba(59, 130, 246, 0.2);
+    }
+
+    /* Flow Visual */
+    .flow-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .flow-node {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 10px 9px;
+      transition: opacity 0.15s ease, border-color 0.15s ease;
+    }
+
+    .flow-node.active {
+      border-color: rgba(59, 130, 246, 0.45);
+      background: rgba(59, 130, 246, 0.08);
+    }
+
+    .flow-node.muted {
+      opacity: 0.4;
+    }
+
+    .flow-name {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #93c5fd;
+      margin-bottom: 2px;
+      word-break: break-all;
+    }
+
+    .flow-sub {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .flow-status {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--surface-elevated);
+      color: #cbd5e1;
+    }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #ffffff;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.99);
+    }
+
+    .btn-verify {
+      background: #0d9488;
+      margin-top: 4px;
+    }
+
+    .btn-launch {
+      background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+      box-shadow: 0 8px 22px rgba(37, 99, 235, 0.35);
+      font-size: 16px;
+      padding: 16px;
+    }
+
+    .btn-launch:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* Feedback Box */
+    .feedback {
+      margin-top: 14px;
+      padding: 13px 14px;
+      border-radius: 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .ok { color: var(--teal); font-weight: 600; }
+    .err { color: var(--err); font-weight: 600; }
+    .warn { color: var(--warn); font-weight: 600; }
+
+    .verify-msg {
+      margin-top: 10px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .hint {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Top Header -->
+    <div class="topbar">
+      <div class="brand">
+        <h1>Media Studio</h1>
+        <p id="repoLabel">Chưa cấu hình kết nối</p>
+      </div>
+      <div class="topbar-right">
+        <span id="connBadge" class="conn-badge">
+          <span class="dot"></span>
+          <span id="connText">Chưa xác minh</span>
+        </span>
+        <button id="toggleConfigBtn" class="gear-btn" type="button" aria-label="Mở cấu hình">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mục Cấu hình Repo & Token (Thu gọn khi đã xong) -->
+    <div id="configDrawer" class="config-drawer">
+      <div class="drawer-head">
+        <h2>Cấu hình Repo &amp; Token</h2>
+        <button id="closeConfigBtn" class="close-link" type="button">Thu gọn</button>
+      </div>
+
+      <div class="field grid-2">
+        <div>
+          <label for="owner">GitHub Owner</label>
+          <input id="owner" type="text" placeholder="username" autocomplete="off" />
+        </div>
+        <div>
+          <label for="repo">Repository</label>
+          <input id="repo" type="text" value="media-workbench-ui" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="workflow">Tệp Workflow</label>
+        <input id="workflow" type="text" value="workbench-dispatch.yml" autocomplete="off" />
+      </div>
+
+      <div class="field">
+        <label for="token">Personal Access Token</label>
+        <input id="token" type="password" placeholder="github_pat_..." autocomplete="off" />
+      </div>
+
+      <button id="verifyBtn" class="btn btn-verify" type="button">
+        Xác minh kết nối Repo &amp; Token
+      </button>
+
+      <div id="verifyMsg" class="verify-msg">
+        Nhập thông tin repo và token rồi nhấn "Xác minh kết nối". Dữ liệu chỉ lưu cục bộ trên trình duyệt này.
+      </div>
+    </div>
+
+    <!-- Giao diện chính: Chỉ nhập link video & tùy chọn -->
+    <div class="card">
+      <div class="card-title">
+        <span>Tạo phiên xử lý video</span>
+        <span class="tag">Khởi chạy từ xa</span>
+      </div>
+
+      <div class="field">
+        <label for="videoUrl">Link tải video nguồn</label>
+        <input
+          id="videoUrl"
+          type="url"
+          inputmode="url"
+          placeholder="https://..."
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="field">
+        <label>Phương thức trích xuất văn bản</label>
+        <div class="chip-group" id="captureChips">
+          <button type="button" class="chip selected" data-val="hybrid">OCR + ASR</button>
+          <button type="button" class="chip" data-val="ocr_only">Chỉ OCR</button>
+          <button type="button" class="chip" data-val="asr_only">Chỉ ASR</button>
+        </div>
+      </div>
+
+      <div class="field grid-2">
+        <div>
+          <label for="targetLang">Ngôn ngữ đích</label>
+          <select id="targetLang">
+            <option value="vi">Tiếng Việt</option>
+            <option value="en">Tiếng Anh</option>
+            <option value="ja">Tiếng Nhật</option>
+            <option value="ko">Tiếng Hàn</option>
+          </select>
+        </div>
+        <div>
+          <label for="voiceStyle">Phong cách giọng đọc</label>
+          <select id="voiceStyle">
+            <option value="cinematic">Điện ảnh tự nhiên</option>
+            <option value="narrative">Thuyết minh trầm</option>
+            <option value="dynamic">Sôi nổi rõ nét</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field grid-2">
+        <div>
+          <label for="runScope">Phạm vi thực thi</label>
+          <select id="runScope">
+            <option value="all">Toàn bộ luồng</option>
+            <option value="single">Một khối riêng</option>
+          </select>
+        </div>
+        <div>
+          <label for="packCode">Mã gói (tự sinh nếu trống)</label>
+          <input id="packCode" type="text" placeholder="Tự động tạo" />
+        </div>
+      </div>
+
+      <div class="field" id="singleFocusWrap" style="display:none;">
+        <label for="focusModule">Khối cần chạy riêng</label>
+        <select id="focusModule">
+          <option value="audio_text">audio_text (OCR + ASR)</option>
+          <option value="text_adaptation">text_adaptation (Chuyển ngữ)</option>
+          <option value="vocal_mix">vocal_mix (Giọng đọc &amp; hòa âm)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Trạng thái các khối xử lý -->
+    <div class="card">
+      <div class="card-title">
+        <span>Luồng thực thi trên Notebook</span>
+        <span class="tag" id="scopeTag">Đủ 3 khối</span>
+      </div>
+
+      <div class="flow-strip">
+        <div id="node-audio_text" class="flow-node active">
+          <span class="flow-name">audio_text</span>
+          <span class="flow-sub">OCR + ASR</span>
+          <span id="badge-audio_text" class="flow-status">Sẵn sàng</span>
+        </div>
+        <div id="node-text_adaptation" class="flow-node active">
+          <span class="flow-name">text_adaptation</span>
+          <span class="flow-sub">Chuyển ngữ</span>
+          <span id="badge-text_adaptation" class="flow-status">Nối tiếp</span>
+        </div>
+        <div id="node-vocal_mix" class="flow-node active">
+          <span class="flow-name">vocal_mix</span>
+          <span class="flow-sub">Hòa âm giọng</span>
+          <span id="badge-vocal_mix" class="flow-status">Nối tiếp</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Nút khởi chạy chính -->
+    <button id="launchBtn" class="btn btn-launch" type="button">
+      Khởi chạy Workflow &amp; Notebook
+    </button>
+
+    <div id="feedbackBox" class="feedback">
+      Nhập link tải video và chọn tùy chọn phía trên, sau đó nhấn "Khởi chạy Workflow &amp; Notebook".
+    </div>
+
+    <p class="hint">
+      Tiến độ từng khối và thông báo hoàn tất sẽ gửi trực tiếp về Telegram Bot.
+    </p>
+  </div>
+
+  <script>
+    const CONFIG_KEYS = ["owner", "repo", "workflow", "token"];
+    const OPTION_KEYS = ["targetLang", "voiceStyle", "runScope", "focusModule"];
+    let selectedCapture = localStorage.getItem("ms_captureMode") || "hybrid";
+    let verifiedSignature = "";
+
+    function makeAutoCode() {
+      const d = new Date();
+      const p = (n) => String(n).padStart(2, "0");
+      return `pkg_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+    }
+
+    function isHttpUrl(val) {
+      try {
+        const u = new URL(val);
+        return u.protocol === "http:" || u.protocol === "https:";
+      } catch {
+        return false;
+      }
+    }
+
+    function getConfig() {
+      return {
+        owner: document.getElementById("owner").value.trim(),
+        repo: document.getElementById("repo").value.trim(),
+        workflow: document.getElementById("workflow").value.trim(),
+        token: document.getElementById("token").value.trim()
+      };
+    }
+
+    function currentSignature() {
+      const c = getConfig();
+      return `${c.owner}|${c.repo}|${c.workflow}|${c.token}`;
+    }
+
+    function setConnectionUI(state, label) {
+      const badge = document.getElementById("connBadge");
+      const text = document.getElementById("connText");
+      badge.className = "conn-badge" + (state ? " " + state : "");
+      text.textContent = label;
+    }
+
+    function updateHeaderRepo() {
+      const { owner, repo } = getConfig();
+      document.getElementById("repoLabel").textContent =
+        owner && repo ? `${owner}/${repo}` : "Chưa cấu hình kết nối";
+    }
+
+    function updateFlowVisual(customStatus = null) {
+      const scope = document.getElementById("runScope").value;
+      const focus = document.getElementById("focusModule").value;
+      const singleWrap = document.getElementById("singleFocusWrap");
+      singleWrap.style.display = scope === "single" ? "block" : "none";
+      document.getElementById("scopeTag").textContent =
+        scope === "all" ? "Đủ 3 khối" : `Riêng: ${focus}`;
+
+      const list = ["audio_text", "text_adaptation", "vocal_mix"];
+      list.forEach((name, idx) => {
+        const node = document.getElementById("node-" + name);
+        const badge = document.getElementById("badge-" + name);
+        const active = scope === "all" || (scope === "single" && focus === name);
+
+        node.className = "flow-node " + (active ? "active" : "muted");
+        if (!active) {
+          badge.textContent = "Bỏ qua";
+        } else if (customStatus) {
+          badge.textContent = customStatus;
+        } else if (scope === "all") {
+          badge.textContent = idx === 0 ? "Bắt đầu" : "Nối tiếp";
+        } else {
+          badge.textContent = "Chạy riêng";
+        }
+      });
+    }
+
+    function selectCaptureChip(val) {
+      selectedCapture = val;
+      localStorage.setItem("ms_captureMode", val);
+      document.querySelectorAll("#captureChips .chip").forEach((el) => {
+        el.classList.toggle("selected", el.dataset.val === val);
+      });
+    }
+
+    // Load saved config & options
+    CONFIG_KEYS.forEach((k) => {
+      const saved = localStorage.getItem("ms_cfg_" + k);
+      if (saved !== null) document.getElementById(k).value = saved;
+      document.getElementById(k).addEventListener("input", (e) => {
+        localStorage.setItem("ms_cfg_" + k, e.target.value.trim());
+        verifiedSignature = "";
+        setConnectionUI("", "Chưa xác minh");
+        updateHeaderRepo();
+      });
+    });
+
+    OPTION_KEYS.forEach((k) => {
+      const saved = localStorage.getItem("ms_opt_" + k);
+      if (saved !== null) document.getElementById(k).value = saved;
+      document.getElementById(k).addEventListener("change", (e) => {
+        localStorage.setItem("ms_opt_" + k, e.target.value);
+        updateFlowVisual();
+      });
+    });
+
+    document.querySelectorAll("#captureChips .chip").forEach((btn) => {
+      btn.addEventListener("click", () => selectCaptureChip(btn.dataset.val));
+    });
+
+    selectCaptureChip(selectedCapture);
+    updateHeaderRepo();
+    updateFlowVisual();
+
+    // Auto open config drawer if config missing
+    const initCfg = getConfig();
+    if (!initCfg.owner || !initCfg.repo || !initCfg.workflow || !initCfg.token) {
+      document.getElementById("configDrawer").classList.add("open");
+      document.getElementById("toggleConfigBtn").classList.add("active");
+    }
+
+    document.getElementById("toggleConfigBtn").addEventListener("click", () => {
+      const drawer = document.getElementById("configDrawer");
+      const btn = document.getElementById("toggleConfigBtn");
+      const isOpen = drawer.classList.toggle("open");
+      btn.classList.toggle("active", isOpen);
+    });
+
+    document.getElementById("closeConfigBtn").addEventListener("click", () => {
+      document.getElementById("configDrawer").classList.remove("open");
+      document.getElementById("toggleConfigBtn").classList.remove("active");
+    });
+
+    async function verifyConnection(collapseOnSuccess = false) {
+      const verifyMsg = document.getElementById("verifyMsg");
+      const { owner, repo, workflow, token } = getConfig();
+
+      if (!owner || !repo || !workflow || !token) {
+        verifiedSignature = "";
+        setConnectionUI("error", "Thiếu cấu hình");
+        verifyMsg.innerHTML = `<span class="err">Thiếu thông tin:</span> Vui lòng nhập đầy đủ GitHub Owner, Repository, Workflow và Token.`;
+        document.getElementById("configDrawer").classList.add("open");
+        document.getElementById("toggleConfigBtn").classList.add("active");
+        return false;
+      }
+
+      setConnectionUI("", "Đang kiểm tra...");
+      verifyMsg.innerHTML = `<span class="warn">Đang xác minh quyền truy cập repository và workflow...</span>`;
+
+      const headers = {
+        "Authorization": `Bearer ${token}`,
+        "Accept": "application/vnd.github+json"
+      };
+
+      try {
+        const repoResp = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
+          { headers }
+        );
+        if (!repoResp.ok) {
+          verifiedSignature = "";
+          const errText = await repoResp.text();
+          setConnectionUI("error", `Lỗi ${repoResp.status}`);
+          verifyMsg.innerHTML = `<span class="err">Không truy cập được repository (${repoResp.status}):</span>
+${errText}`;
+          return false;
+        }
+        const repoData = await repoResp.json();
+
+        const wfResp = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(workflow)}`,
+          { headers }
+        );
+        if (!wfResp.ok) {
+          verifiedSignature = "";
+          const wfErr = await wfResp.text();
+          setConnectionUI("error", "Sai workflow");
+          verifyMsg.innerHTML = `<span class="err">Không tìm thấy workflow "${workflow}" (${wfResp.status}):</span>
+${wfErr}`;
+          return false;
+        }
+        const wfData = await wfResp.json();
+
+        verifiedSignature = currentSignature();
+        setConnectionUI("verified", "Đã xác minh");
+        verifyMsg.innerHTML =
+          `<span class="ok">Kết nối hợp lệ!</span>
+` +
+          `Repository: ${repoData.full_name} (${repoData.private ? "Private" : "Public"})
+` +
+          `Workflow: ${wfData.name} · Trạng thái: ${wfData.state}`;
+
+        if (collapseOnSuccess) {
+          setTimeout(() => {
+            document.getElementById("configDrawer").classList.remove("open");
+            document.getElementById("toggleConfigBtn").classList.remove("active");
+          }, 500);
+        }
+        return true;
+      } catch (err) {
+        verifiedSignature = "";
+        setConnectionUI("error", "Lỗi mạng");
+        verifyMsg.innerHTML = `<span class="err">Lỗi kết nối mạng:</span> ${err.message}`;
+        return false;
+      }
+    }
+
+    document.getElementById("verifyBtn").addEventListener("click", () => {
+      verifyConnection(true);
+    });
+
+    document.getElementById("launchBtn").addEventListener("click", async () => {
+      const feedbackBox = document.getElementById("feedbackBox");
+      const launchBtn = document.getElementById("launchBtn");
+      const videoUrl = document.getElementById("videoUrl").value.trim();
+
+      if (!videoUrl || !isHttpUrl(videoUrl)) {
+        feedbackBox.innerHTML = `<span class="err">Link video không hợp lệ:</span> Vui lòng dán liên kết bắt đầu bằng <b>http://</b> hoặc <b>https://</b>.`;
+        return;
+      }
+
+      if (verifiedSignature !== currentSignature()) {
+        const ok = await verifyConnection(true);
+        if (!ok) {
+          feedbackBox.innerHTML = `<span class="err">Chưa thể khởi chạy:</span> Vui lòng hoàn tất xác minh Repo &amp; Token trong mục cấu hình.`;
+          return;
+        }
+      }
+
+      const { owner, repo, workflow, token } = getConfig();
+      const packCode = document.getElementById("packCode").value.trim() || makeAutoCode();
+      const targetLang = document.getElementById("targetLang").value;
+      const voiceStyle = document.getElementById("voiceStyle").value;
+      const runScope = document.getElementById("runScope").value;
+      const focusModule = document.getElementById("focusModule").value;
+
+      const inputsPayload = {
+        pack_code: packCode,
+        source_url: videoUrl,
+        capture_mode: selectedCapture,
+        target_lang: targetLang,
+        voice_style: voiceStyle,
+        run_scope: runScope,
+        focus_module: focusModule
+      };
+
+      launchBtn.disabled = true;
+      feedbackBox.innerHTML = `<span class="warn">Đang gửi lệnh khởi chạy workflow và notebook cho gói "${packCode}"...</span>`;
+
+      try {
+        const dispatchEndpoint =
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`;
+
+        const resp = await fetch(dispatchEndpoint, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            ref: "main",
+            inputs: inputsPayload
+          })
+        });
+
+        if (resp.status === 204) {
+          updateFlowVisual("Đã kích hoạt");
+          feedbackBox.innerHTML =
+            `<span class="ok">Đã khởi chạy thành công!</span>
+` +
+            `Mã gói: ${packCode}
+` +
+            `Chế độ: ${selectedCapture} · Ngôn ngữ: ${targetLang} · Giọng: ${voiceStyle}
+` +
+            `Hệ thống đang thực thi trên notebook và sẽ báo kết quả qua Telegram.`;
+        } else {
+          const errBody = await resp.text();
+          feedbackBox.innerHTML = `<span class="err">Khởi chạy thất bại (${resp.status}):</span>
+${errBody}`;
+        }
+      } catch (err) {
+        feedbackBox.innerHTML = `<span class="err">Lỗi kết nối khi khởi chạy:</span> ${err.message}`;
+      } finally {
+        launchBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
