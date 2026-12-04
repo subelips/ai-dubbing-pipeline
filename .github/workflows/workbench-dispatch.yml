@@ -32,13 +32,13 @@ required: true
 default: "all"
 type: string
 focus_module:
-description: "Khoi chay rieng (audio_text | text_adaptation | vocal_mix)"
+description: "Khoi chay rieng (acoustic-transcript | editorial-adaptation | vocal-mastering)"
 required: false
-default: "audio_text"
+default: "acoustic-transcript"
 type: string
 jobs:
 acoustic-run:
-if: {{ inputs.run_scope == 'all' || (inputs.run_scope == 'single' && inputs.focus_module == 'audio_text') }}
+if: {{ inputs.run_scope == 'all' || (inputs.run_scope == 'single' && inputs.focus_module == 'acoustic-transcript') }}
 ￼
 ￼
 ￼
@@ -75,7 +75,7 @@ echo "$STATE" | grep -q "complete" && break
 echo "$STATE" | grep -qE "error|failed|cancel" && exit 1
 sleep 30
 done
-mkdir -p bundle/audio_text
+mkdir -p bundle/acoustic-transcript
 kaggle kernels output "￼
 ￼
 ￼
@@ -85,16 +85,16 @@ kaggle kernels output "￼
 ￼
 ￼
 ￼{{ job.status }}" == "success" ]; then
-TEXT="✅ [audio_text] Hoan tat ma: ￼
+TEXT="✅ [acoustic-transcript] Hoan tat ma: ￼
 ￼
 ￼
 ￼
 curl -s -X POST "https://api.telegram.org/bot${TG_KEY}/sendMessage" \
--d chat_id="{TG_DEST}" 
+￼{TG_DEST}" 
 -d text="$TEXT"
 adaptation-run:
 needs: acoustic-run
-if: {{ always() && !cancelled() && (inputs.run_scope == 'all' || (inputs.run_scope == 'single' && inputs.focus_module == 'text_adaptation')) && (inputs.run_scope != 'all' || needs.acoustic-run.result == 'success') }}
+if: {{ always() && !cancelled() && (inputs.run_scope == 'all' || (inputs.run_scope == 'single' && inputs.focus_module == 'editorial-adaptation')) && (inputs.run_scope != 'all' || needs.acoustic-run.result == 'success') }}
 ￼
 ￼
 ￼
@@ -121,7 +121,7 @@ curl -s -X POST "https://api.telegram.org/bot${TG_KEY}/sendMessage" \
 }
 EOF
 pip install -q kaggle
-kaggle kernels push -p modules/text_adaptation
+kaggle kernels push -p editorial-adaptation
 TARGET="${{ secrets.KEY_HOLDER_B }}/editorial-adaptation-note"
 for i in ￼
 ￼(kaggle kernels status "$TARGET" | tr '[:upper:]' '[:lower:]')
@@ -130,7 +130,7 @@ echo "$STATE" | grep -q "complete" && break
 echo "$STATE" | grep -qE "error|failed|cancel" && exit 1
 sleep 30
 done
-mkdir -p bundle/text_adaptation
+mkdir -p bundle/editorial-adaptation
 kaggle kernels output "￼
 ￼
 ￼
@@ -140,7 +140,7 @@ kaggle kernels output "￼
 ￼
 ￼
 ￼{{ job.status }}" == "success" ]; then
-TEXT="✅ [text_adaptation] Hoan tat ma: ￼
+TEXT="✅ [editorial-adaptation] Hoan tat ma: ￼
 ￼
 ￼
 ￼
@@ -149,7 +149,7 @@ curl -s -X POST "https://api.telegram.org/bot${TG_KEY}/sendMessage" \
 -d text="$TEXT"
 mastering-run:
 needs: adaptation-run
-if: {{ always() && !cancelled() && (inputs.run_scope == 'all' || (inputs.run_scope == 'single' && inputs.focus_module == 'vocal_mix')) && (inputs.run_scope != 'all' || needs.adaptation-run.result == 'success') }}
+if: {{ always() && !cancelled() && (inputs.run_scope == 'all' || (inputs.run_scope == 'single' && inputs.focus_module == 'vocal-mastering')) && (inputs.run_scope != 'all' || needs.adaptation-run.result == 'success') }}
 ￼
 ￼
 ￼
@@ -176,7 +176,7 @@ curl -s -X POST "https://api.telegram.org/bot${TG_KEY}/sendMessage" \
 }
 EOF
 pip install -q kaggle
-kaggle kernels push -p modules/vocal_mix
+kaggle kernels push -p vocal-mastering
 TARGET="${{ secrets.KEY_HOLDER_C }}/vocal-mastering-note"
 for i in ￼
 ￼(kaggle kernels status "$TARGET" | tr '[:upper:]' '[:lower:]')
@@ -185,7 +185,7 @@ echo "$STATE" | grep -q "complete" && break
 echo "$STATE" | grep -qE "error|failed|cancel" && exit 1
 sleep 30
 done
-mkdir -p bundle/vocal_mix
+mkdir -p bundle/vocal-mastering
 kaggle kernels output "￼
 ￼
 ￼
@@ -195,7 +195,7 @@ kaggle kernels output "￼
 ￼
 ￼
 ￼{{ job.status }}" == "success" ]; then
-TEXT="🎉 [vocal_mix] Hoan tat toan bo ma: ￼
+TEXT="🎉 [vocal-mastering] Hoan tat toan bo ma: ￼
 ￼
 ￼
 ￼
