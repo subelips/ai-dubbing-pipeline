@@ -29,6 +29,7 @@ def ensure_dependencies() -> None:
         ("torch", "torch"),
         ("faster_whisper", "faster-whisper"),
         ("rapidocr_onnxruntime", "rapidocr-onnxruntime"),
+        ("gdown", "gdown"),
     ]:
         try:
             __import__(mod_name)
@@ -44,6 +45,7 @@ def ensure_dependencies() -> None:
 ensure_dependencies()
 
 import cv2
+import gdown
 import torch
 from faster_whisper import WhisperModel
 
@@ -122,30 +124,58 @@ def load_runtime_params() -> dict:
     return merged
 
 
+def extract_gdrive_file_id(url: str) -> Optional[str]:
+    if "drive.google.com" not in url and "docs.google.com" not in url:
+        return None
+    patterns = [
+        r"/file/d/([a-zA-Z0-9_-]+)",
+        r"[?&]id=([a-zA-Z0-9_-]+)",
+        r"/d/([a-zA-Z0-9_-]+)",
+    ]
+    for pat in patterns:
+        m = re.search(pat, url)
+        if m:
+            return m.group(1)
+    return None
+
+
 def download_source_media(source_url: str, out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     target_path = out_dir / "source_input.mp4"
     if not source_url:
         raise ValueError(
-            "Missing source_url in RUNTIME_PARAMS or runtime_params.json (checked keys: source_url, video_url, url, media_url, input_url and env vars SOURCE_URL, VIDEO_URL, MEDIA_URL)"
+            "Missing source_url in RUNTIME_PARAMS or runtime_params.json"
         )
 
     if source_url.startswith("http://") or source_url.startswith("https://"):
-        req = urllib.request.Request(
-            source_url,
-            headers={"User-Agent": "Mozilla/5.0 MediaStudioClient/1.0"},
-        )
-        with urllib.request.urlopen(req, timeout=180) as resp:
-            content_type = resp.headers.get("Content-Type", "unknown")
-            final_url = resp.geturl()
-            data = resp.read()
-        target_path.write_bytes(data)
+        gdrive_id = extract_gdrive_file_id(source_url)
+        if gdrive_id:
+            print(f"[INFO] Detected Google Drive file id={gdrive_id}, downloading via gdown...")
+            downloaded = gdown.download(id=gdrive_id, output=str(target_path), quiet=False, fuzzy=True)
+            if not downloaded or not target_path.exists():
+                raise RuntimeError(
+                    f"gdown failed to download Google Drive file (id={gdrive_id}). Ensure file sharing is set to Anyone with the link."
+                )
+        else:
+            req = urllib.request.Request(
+                source_url,
+                headers={"User-Agent": "Mozilla/5.0 MediaStudioClient/1.0"},
+            )
+            with urllib.request.urlopen(req, timeout=180) as resp:
+                content_type = resp.headers.get("Content-Type", "unknown")
+                final_url = resp.geturl()
+                data = resp.read()
+            target_path.write_bytes(data)
+            print(f"[INFO] Content-Type={content_type} | FinalURL={final_url}")
+
         size_bytes = target_path.stat().st_size
-        head_preview = data[:240].decode("utf-8", errors="replace").strip().replace("\n", " ")
-        print(f"[INFO] Downloaded {size_bytes} bytes | Content-Type={content_type} | FinalURL={final_url}")
-        if size_bytes < 1024 or "text/html" in content_type.lower() or head_preview.lower().startswith(("<!doctype", "<html")):
+        with open(target_path, "rb") as f:
+            head_bytes = f.read(240)
+        head_preview = head_bytes.decode("utf-8", errors="replace").strip().replace("\n", " ")
+        print(f"[INFO] Downloaded media file: {size_bytes} bytes")
+        if size_bytes < 1024 or head_preview.lower().startswith(("<!doctype", "<html")):
             raise RuntimeError(
-                f"Downloaded file is not a valid video (size={size_bytes}B, Content-Type={content_type}, preview={head_preview[:160]})"
+                f"Downloaded file is not a valid video (size={size_bytes}B, preview={head_preview[:160]})"
             )
     else:
         local_path = Path(source_url)
