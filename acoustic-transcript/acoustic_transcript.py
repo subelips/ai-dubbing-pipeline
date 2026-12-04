@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import urllib.request
+import wave
 from dataclasses import asdict, dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -25,6 +26,7 @@ RUNTIME_PARAMS = {
 def ensure_dependencies() -> None:
     needed = []
     for mod_name, pkg_name in [
+        ("numpy", "numpy"),
         ("cv2", "opencv-python-headless"),
         ("torch", "torch"),
         ("faster_whisper", "faster-whisper"),
@@ -46,6 +48,7 @@ ensure_dependencies()
 
 import cv2
 import gdown
+import numpy as np
 import torch
 from faster_whisper import WhisperModel
 
@@ -210,14 +213,31 @@ def extract_audio_wav(video_path: Path, wav_path: Path) -> Path:
     return wav_path
 
 
+def load_pcm16_mono_wav(wav_path: Path) -> np.ndarray:
+    with wave.open(str(wav_path), "rb") as wf:
+        channels = wf.getnchannels()
+        sampwidth = wf.getsampwidth()
+        framerate = wf.getframerate()
+        n_frames = wf.getnframes()
+        raw = wf.readframes(n_frames)
+    if sampwidth != 2:
+        raise RuntimeError(f"Unsupported WAV sample width: {sampwidth} bytes (expected 16-bit PCM)")
+    samples = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+    if channels > 1:
+        samples = samples.reshape(-1, channels).mean(axis=1)
+    print(f"[INFO] Loaded WAV directly via wave/numpy: rate={framerate}Hz, channels={channels}, duration={len(samples)/max(framerate,1):.2f}s")
+    return samples
+
+
 def transcribe_with_whisper(wav_path: Path, lang_hint: Optional[str] = None) -> List[SegmentItem]:
     device = "cuda" if torch.cuda.is_available() else "cpu"
     compute_type = "float16" if device == "cuda" else "int8"
     model_size = os.environ.get("WHISPER_MODEL", "large-v3" if device == "cuda" else "base")
 
+    audio_array = load_pcm16_mono_wav(wav_path)
     model = WhisperModel(model_size, device=device, compute_type=compute_type)
     segments, _ = model.transcribe(
-        str(wav_path),
+        audio_array,
         language=lang_hint if lang_hint and lang_hint != "auto" else None,
         beam_size=5,
         vad_filter=True,
