@@ -45,7 +45,6 @@
       margin: 0 auto;
     }
 
-    /* Top Bar */
     .topbar {
       display: flex;
       align-items: center;
@@ -131,7 +130,6 @@
       color: #93c5fd;
     }
 
-    /* Config Drawer */
     .config-drawer {
       display: none;
       background: var(--surface);
@@ -171,7 +169,6 @@
       padding: 4px 6px;
     }
 
-    /* Cards */
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -237,7 +234,6 @@
       gap: 10px;
     }
 
-    /* Segmented Chips */
     .chip-group {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -263,7 +259,6 @@
       background: rgba(59, 130, 246, 0.2);
     }
 
-    /* Flow Visual */
     .flow-strip {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -290,7 +285,7 @@
 
     .flow-name {
       display: block;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
       color: #93c5fd;
       margin-bottom: 2px;
@@ -314,7 +309,6 @@
       color: #cbd5e1;
     }
 
-    /* Buttons */
     .btn {
       width: 100%;
       padding: 14px 16px;
@@ -349,7 +343,6 @@
       box-shadow: none;
     }
 
-    /* Feedback Box */
     .feedback {
       margin-top: 14px;
       padding: 13px 14px;
@@ -385,7 +378,6 @@
 </head>
 <body>
   <div class="shell">
-    <!-- Top Header -->
     <div class="topbar">
       <div class="brand">
         <h1>Media Studio</h1>
@@ -405,7 +397,6 @@
       </div>
     </div>
 
-    <!-- Mục Cấu hình Repo & Token (Thu gọn khi đã xong) -->
     <div id="configDrawer" class="config-drawer">
       <div class="drawer-head">
         <h2>Cấu hình Repo &amp; Token</h2>
@@ -442,7 +433,6 @@
       </div>
     </div>
 
-    <!-- Giao diện chính: Chỉ nhập link video & tùy chọn -->
     <div class="card">
       <div class="card-title">
         <span>Tạo phiên xử lý video</span>
@@ -506,14 +496,13 @@
       <div class="field" id="singleFocusWrap" style="display:none;">
         <label for="focusModule">Khối cần chạy riêng</label>
         <select id="focusModule">
-          <option value="audio_text">audio_text (OCR + ASR)</option>
-          <option value="text_adaptation">text_adaptation (Chuyển ngữ)</option>
-          <option value="vocal_mix">vocal_mix (Giọng đọc &amp; hòa âm)</option>
+          <option value="acoustic-transcript">acoustic-transcript (OCR + ASR)</option>
+          <option value="editorial-adaptation">editorial-adaptation (Chuyển ngữ)</option>
+          <option value="vocal-mastering">vocal-mastering (Giọng đọc &amp; hòa âm)</option>
         </select>
       </div>
     </div>
 
-    <!-- Trạng thái các khối xử lý -->
     <div class="card">
       <div class="card-title">
         <span>Luồng thực thi trên Notebook</span>
@@ -521,25 +510,24 @@
       </div>
 
       <div class="flow-strip">
-        <div id="node-audio_text" class="flow-node active">
-          <span class="flow-name">audio_text</span>
+        <div id="node-acoustic-transcript" class="flow-node active">
+          <span class="flow-name">acoustic-transcript</span>
           <span class="flow-sub">OCR + ASR</span>
-          <span id="badge-audio_text" class="flow-status">Sẵn sàng</span>
+          <span id="badge-acoustic-transcript" class="flow-status">Sẵn sàng</span>
         </div>
-        <div id="node-text_adaptation" class="flow-node active">
-          <span class="flow-name">text_adaptation</span>
+        <div id="node-editorial-adaptation" class="flow-node active">
+          <span class="flow-name">editorial-adaptation</span>
           <span class="flow-sub">Chuyển ngữ</span>
-          <span id="badge-text_adaptation" class="flow-status">Nối tiếp</span>
+          <span id="badge-editorial-adaptation" class="flow-status">Nối tiếp</span>
         </div>
-        <div id="node-vocal_mix" class="flow-node active">
-          <span class="flow-name">vocal_mix</span>
+        <div id="node-vocal-mastering" class="flow-node active">
+          <span class="flow-name">vocal-mastering</span>
           <span class="flow-sub">Hòa âm giọng</span>
-          <span id="badge-vocal_mix" class="flow-status">Nối tiếp</span>
+          <span id="badge-vocal-mastering" class="flow-status">Nối tiếp</span>
         </div>
       </div>
     </div>
 
-    <!-- Nút khởi chạy chính -->
     <button id="launchBtn" class="btn btn-launch" type="button">
       Khởi chạy Workflow &amp; Notebook
     </button>
@@ -609,7 +597,7 @@
       document.getElementById("scopeTag").textContent =
         scope === "all" ? "Đủ 3 khối" : `Riêng: ${focus}`;
 
-      const list = ["audio_text", "text_adaptation", "vocal_mix"];
+      const list = ["acoustic-transcript", "editorial-adaptation", "vocal-mastering"];
       list.forEach((name, idx) => {
         const node = document.getElementById("node-" + name);
         const badge = document.getElementById("badge-" + name);
@@ -636,7 +624,6 @@
       });
     }
 
-    // Load saved config & options
     CONFIG_KEYS.forEach((k) => {
       const saved = localStorage.getItem("ms_cfg_" + k);
       if (saved !== null) document.getElementById(k).value = saved;
@@ -665,7 +652,6 @@
     updateHeaderRepo();
     updateFlowVisual();
 
-    // Auto open config drawer if config missing
     const initCfg = getConfig();
     if (!initCfg.owner || !initCfg.repo || !initCfg.workflow || !initCfg.token) {
       document.getElementById("configDrawer").classList.add("open");
@@ -714,8 +700,7 @@
           verifiedSignature = "";
           const errText = await repoResp.text();
           setConnectionUI("error", `Lỗi ${repoResp.status}`);
-          verifyMsg.innerHTML = `<span class="err">Không truy cập được repository (${repoResp.status}):</span>
-${errText}`;
+          verifyMsg.innerHTML = `<span class="err">Không truy cập được repository (${repoResp.status}):</span>\n${errText}`;
           return false;
         }
         const repoData = await repoResp.json();
@@ -728,8 +713,7 @@ ${errText}`;
           verifiedSignature = "";
           const wfErr = await wfResp.text();
           setConnectionUI("error", "Sai workflow");
-          verifyMsg.innerHTML = `<span class="err">Không tìm thấy workflow "${workflow}" (${wfResp.status}):</span>
-${wfErr}`;
+          verifyMsg.innerHTML = `<span class="err">Không tìm thấy workflow "${workflow}" (${wfResp.status}):</span>\n${wfErr}`;
           return false;
         }
         const wfData = await wfResp.json();
@@ -737,10 +721,8 @@ ${wfErr}`;
         verifiedSignature = currentSignature();
         setConnectionUI("verified", "Đã xác minh");
         verifyMsg.innerHTML =
-          `<span class="ok">Kết nối hợp lệ!</span>
-` +
-          `Repository: ${repoData.full_name} (${repoData.private ? "Private" : "Public"})
-` +
+          `<span class="ok">Kết nối hợp lệ!</span>\n` +
+          `Repository: ${repoData.full_name} (${repoData.private ? "Private" : "Public"})\n` +
           `Workflow: ${wfData.name} · Trạng thái: ${wfData.state}`;
 
         if (collapseOnSuccess) {
@@ -820,17 +802,13 @@ ${wfErr}`;
         if (resp.status === 204) {
           updateFlowVisual("Đã kích hoạt");
           feedbackBox.innerHTML =
-            `<span class="ok">Đã khởi chạy thành công!</span>
-` +
-            `Mã gói: ${packCode}
-` +
-            `Chế độ: ${selectedCapture} · Ngôn ngữ: ${targetLang} · Giọng: ${voiceStyle}
-` +
+            `<span class="ok">Đã khởi chạy thành công!</span>\n` +
+            `Mã gói: ${packCode}\n` +
+            `Chế độ: ${selectedCapture} · Ngôn ngữ: ${targetLang} · Giọng: ${voiceStyle}\n` +
             `Hệ thống đang thực thi trên notebook và sẽ báo kết quả qua Telegram.`;
         } else {
           const errBody = await resp.text();
-          feedbackBox.innerHTML = `<span class="err">Khởi chạy thất bại (${resp.status}):</span>
-${errBody}`;
+          feedbackBox.innerHTML = `<span class="err">Khởi chạy thất bại (${resp.status}):</span>\n${errBody}`;
         }
       } catch (err) {
         feedbackBox.innerHTML = `<span class="err">Lỗi kết nối khi khởi chạy:</span> ${err.message}`;
