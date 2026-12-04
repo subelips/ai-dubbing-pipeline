@@ -10,6 +10,18 @@ from pathlib import Path
 from typing import List, Optional
 
 
+# =====================================================================
+# Khối tham số phiên chạy nhúng trực tiếp (tự động ghi đè khi đẩy phiên)
+# =====================================================================
+RUNTIME_PARAMS = {
+    "pack_code": "pkg_default",
+    "source_url": "",
+    "capture_mode": "hybrid",
+    "target_lang": "vi",
+    "voice_style": "cinematic",
+}
+
+
 def ensure_dependencies() -> None:
     needed = []
     for mod_name, pkg_name in [
@@ -75,12 +87,7 @@ def discover_param_files() -> List[Path]:
 
 
 def load_runtime_params() -> dict:
-    merged = {
-        "pack_code": "pkg_default",
-        "source_url": "",
-        "capture_mode": "hybrid",
-        "target_lang": "vi",
-    }
+    merged = dict(RUNTIME_PARAMS)
     found_paths = discover_param_files()
     loaded_names: List[str] = []
 
@@ -120,7 +127,7 @@ def download_source_media(source_url: str, out_dir: Path) -> Path:
     target_path = out_dir / "source_input.mp4"
     if not source_url:
         raise ValueError(
-            "Missing source_url in runtime_params.json (checked keys: source_url, video_url, url, media_url, input_url and env vars SOURCE_URL, VIDEO_URL, MEDIA_URL)"
+            "Missing source_url in RUNTIME_PARAMS or runtime_params.json (checked keys: source_url, video_url, url, media_url, input_url and env vars SOURCE_URL, VIDEO_URL, MEDIA_URL)"
         )
 
     if source_url.startswith("http://") or source_url.startswith("https://"):
