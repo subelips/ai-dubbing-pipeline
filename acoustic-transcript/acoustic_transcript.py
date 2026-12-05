@@ -403,13 +403,64 @@ def transcribe_with_whisper(wav_path: Path, lang_hint: Optional[str] = None) -> 
     return results
 
 
-def extract_ocr_lines(video_path: Path, sample_fps: float = 1.0) -> List[SegmentItem]:
+def _box_metrics(box: List[List[float]], frame_w: int, frame_h: int) -> dict:
+    xs = [pt[0] for pt in box]
+    ys = [pt[1] for pt in box]
+    x_min, x_max = min(xs), max(xs)
+    y_min, y_max = min(ys), max(ys)
+    cx = (x_min + x_max) / 2.0
+    cy = (y_min + y_max) / 2.0
+    box_w = max(1.0, x_max - x_min)
+    box_h = max(1.0, y_max - y_min)
+    return {
+        "x_min": x_min,
+        "x_max": x_max,
+        "y_min": y_min,
+        "y_max": y_max,
+        "cx_norm": cx / max(1, frame_w),
+        "cy_norm": cy / max(1, frame_h),
+        "w_norm": box_w / max(1, frame_w),
+        "h_norm": box_h / max(1, frame_h),
+    }
+
+
+def _is_likely_static_label(
+    text: str,
+    meta: dict,
+    static_tracker: dict,
+    ts: float,
+) -> bool:
+    """Phát hiện chữ tĩnh lặp lại tại cùng tọa độ (logo, watermark, tên kênh, tiêu đề cố định)."""
+    norm_key = re.sub(r"\W+", "", text.lower())
+    if not norm_key:
+        return True
+
+    if meta["h_norm"] < 0.018 and (meta["cy_norm"] < 0.12 or meta["cy_norm"] > 0.94):
+        return True
+
+    bucket = (
+        norm_key[:24],
+        round(meta["cx_norm"], 1),
+        round(meta["cy_norm"], 1),
+    )
+    rec = static_tracker.get(bucket)
+    if rec is None:
+        static_tracker[bucket] = {"first_ts": ts, "last_ts": ts, "hits": 1}
+        return False
+
+    rec["last_ts"] = ts
+    rec["hits"] += 1
+    persisted_sec = rec["last_ts"] - rec["first_ts"]
+    return rec["hits"] >= 3 and persisted_sec >= 4.0
+
+
+def extract_ocr_lines(video_path: Path, sample_fps: float = 1.5) -> List[SegmentItem]:
     try:
         from rapidocr_onnxruntime import RapidOCR
     except ImportError:
         return []
 
-    ocr = RapidOCR()
+    ocr = RapidOCR(det_db_thresh=0.3, det_db_box_thresh=0.5, det_db_unclip_ratio=1.6)
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
         return []
@@ -418,6 +469,7 @@ def extract_ocr_lines(video_path: Path, sample_fps: float = 1.0) -> List[Segment
     step_frames = max(1, int(round(fps / max(sample_fps, 0.2))))
     frame_idx = 0
     prev_text = ""
+    static_tracker: dict = {}
     items: List[SegmentItem] = []
 
     while True:
@@ -427,27 +479,53 @@ def extract_ocr_lines(video_path: Path, sample_fps: float = 1.0) -> List[Segment
         if frame_idx % step_frames == 0:
             ts = round(frame_idx / fps, 3)
             h, w, _ = frame.shape
-            crop = frame[int(h * 0.65):h, 0:w]
-            ocr_out, _ = ocr(crop)
+            ocr_out, _ = ocr(frame)
             if ocr_out:
-                lines = [row[1].strip() for row in ocr_out if len(row) >= 2 and row[1].strip()]
-                merged = " ".join(lines).strip()
-                if merged and SequenceMatcher(None, prev_text, merged).ratio() < 0.85:
-                    items.append(
-                        SegmentItem(
-                            start=ts,
-                            end=round(ts + (step_frames / fps), 3),
-                            text=merged,
-                            source="ocr",
-                            speaker="SUBTITLE_OCR",
-                            confidence=0.8,
+                candidates = []
+                for row in ocr_out:
+                    if len(row) < 3:
+                        continue
+                    box, raw_txt, score = row[0], str(row[1]).strip(), float(row[2])
+                    if not raw_txt or score < 0.55:
+                        continue
+                    meta = _box_metrics(box, w, h)
+                    if _is_likely_static_label(raw_txt, meta, static_tracker, ts):
+                        continue
+                    if 0.08 <= meta["cx_norm"] <= 0.92:
+                        candidates.append((meta["y_min"], meta["x_min"], raw_txt, score))
+
+                if candidates:
+                    candidates.sort(key=lambda c: (round(c[0] / max(1, h * 0.03)), c[1]))
+                    merged = " ".join(c[2] for c in candidates).strip()
+                    avg_conf = round(sum(c[3] for c in candidates) / len(candidates), 3)
+
+                    if merged and SequenceMatcher(None, prev_text, merged).ratio() < 0.85:
+                        items.append(
+                            SegmentItem(
+                                start=ts,
+                                end=round(ts + (step_frames / fps), 3),
+                                text=merged,
+                                source="ocr",
+                                speaker="SUBTITLE_OCR",
+                                confidence=avg_conf,
+                            )
                         )
-                    )
-                    prev_text = merged
+                        prev_text = merged
         frame_idx += 1
 
     cap.release()
-    return items
+    cleaned_items: List[SegmentItem] = []
+    static_prefixes = {
+        k[0] for k, v in static_tracker.items()
+        if v["hits"] >= 3 and (v["last_ts"] - v["first_ts"]) >= 4.0
+    }
+    for it in items:
+        norm_it = re.sub(r"\W+", "", it.text.lower())[:24]
+        if norm_it and norm_it in static_prefixes:
+            continue
+        cleaned_items.append(it)
+
+    return cleaned_items
 
 
 def merge_transcripts(asr_items: List[SegmentItem], ocr_items: List[SegmentItem], mode: str) -> List[SegmentItem]:
