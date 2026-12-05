@@ -1,6 +1,8 @@
+import ctypes
 import json
 import os
 import re
+import site
 import subprocess
 import sys
 import urllib.request
@@ -19,6 +21,53 @@ RUNTIME_PARAMS = {
     "source_url": "",
     "capture_mode": "hybrid",
 }
+
+
+def ensure_cuda12_runtime_libs() -> bool:
+    """Kiểm tra và nạp libcublas.so.12 / libcudnn.so.9 cho CTranslate2 (faster-whisper) trên Kaggle."""
+    def _try_load_cublas12() -> bool:
+        try:
+            ctypes.CDLL("libcublas.so.12", mode=ctypes.RTLD_GLOBAL)
+            return True
+        except OSError:
+            pass
+
+        search_dirs: List[Path] = []
+        for sp in site.getsitepackages() + [site.getusersitepackages()]:
+            nv_root = Path(sp) / "nvidia"
+            if nv_root.exists():
+                search_dirs.extend([
+                    nv_root / "cublas" / "lib",
+                    nv_root / "cudnn" / "lib",
+                    nv_root / "cuda_runtime" / "lib",
+                ])
+
+        loaded_cublas = False
+        for d in search_dirs:
+            if not d.exists():
+                continue
+            for so_name in ("libcudart.so.12", "libcublasLt.so.12", "libcublas.so.12", "libcudnn.so.9"):
+                so_file = d / so_name
+                if so_file.exists():
+                    try:
+                        ctypes.CDLL(str(so_file), mode=ctypes.RTLD_GLOBAL)
+                        if so_name == "libcublas.so.12":
+                            loaded_cublas = True
+                    except OSError:
+                        pass
+        return loaded_cublas
+
+    if _try_load_cublas12():
+        return True
+
+    print("[INFO] libcublas.so.12 chưa có sẵn; đang cài nvidia-cublas-cu12 & nvidia-cudnn-cu12...")
+    subprocess.run(
+        [sys.executable, "-m", "pip", "install", "-q", "nvidia-cublas-cu12", "nvidia-cudnn-cu12"],
+        check=False,
+    )
+    ok = _try_load_cublas12()
+    print(f"[INFO] Trạng thái nạp CUDA 12 runtime cho faster-whisper: {ok}")
+    return ok
 
 
 def ensure_dependencies() -> None:
@@ -307,18 +356,35 @@ def load_pcm16_mono_wav(wav_path: Path) -> np.ndarray:
 
 
 def transcribe_with_whisper(wav_path: Path, lang_hint: Optional[str] = None) -> List[SegmentItem]:
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    has_cuda12 = torch.cuda.is_available() and ensure_cuda12_runtime_libs()
+    device = "cuda" if has_cuda12 else "cpu"
     compute_type = "float16" if device == "cuda" else "int8"
-    model_size = os.environ.get("WHISPER_MODEL", "large-v3" if device == "cuda" else "base")
+    model_size = os.environ.get("WHISPER_MODEL", "large-v3" if device == "cuda" else "small")
 
     audio_array = load_pcm16_mono_wav(wav_path)
-    model = WhisperModel(model_size, device=device, compute_type=compute_type)
-    segments, _ = model.transcribe(
-        audio_array,
-        language=lang_hint if lang_hint and lang_hint != "auto" else None,
-        beam_size=5,
-        vad_filter=True,
-    )
+    try:
+        model = WhisperModel(model_size, device=device, compute_type=compute_type)
+        segments_iter, _ = model.transcribe(
+            audio_array,
+            language=lang_hint if lang_hint and lang_hint != "auto" else None,
+            beam_size=5,
+            vad_filter=True,
+        )
+        segments = list(segments_iter)
+    except RuntimeError as exc:
+        if device == "cuda" and ("libcublas" in str(exc) or "cudnn" in str(exc) or "CUDA" in str(exc)):
+            print(f"[WARN] CUDA Whisper lỗi ({exc}); tự động chuyển sang CPU int8...")
+            cpu_model_size = os.environ.get("WHISPER_CPU_MODEL", "small")
+            model = WhisperModel(cpu_model_size, device="cpu", compute_type="int8")
+            segments_iter, _ = model.transcribe(
+                audio_array,
+                language=lang_hint if lang_hint and lang_hint != "auto" else None,
+                beam_size=5,
+                vad_filter=True,
+            )
+            segments = list(segments_iter)
+        else:
+            raise
 
     results: List[SegmentItem] = []
     for seg in segments:
