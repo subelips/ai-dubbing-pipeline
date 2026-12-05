@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Media Studio Dispatch</title>
+  <style>
+    :root {
+      --bg: #0b0d14;
+      --card: #141824;
+      --border: #252c40;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #ff6b35;
+      --accent2: #ff3d7f;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .container { max-width: 560px; margin: 0 auto; }
+    h1 { font-size: 20px; margin: 0 0 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0d1018;
+      color: var(--text);
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    button {
+      width: 100%;
+      padding: 13px 16px;
+      border: 0;
+      border-radius: 12px;
+      color: #fff;
+      font-weight: 600;
+      font-size: 15px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      cursor: pointer;
+    }
+    pre {
+      background: #0d1018;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #cbd5e1;
+      margin: 10px 0 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Media Studio Workbench</h1>
+    <div class="card">
+      <label>GitHub Token (PAT có quyền workflow)</label>
+      <input id="gh_token" type="password" placeholder="ghp_..." />
+      <div class="row">
+        <div>
+          <label>Chủ sở hữu (Owner)</label>
+          <input id="gh_owner" type="text" placeholder="owner" />
+        </div>
+        <div>
+          <label>Repository</label>
+          <input id="gh_repo" type="text" placeholder="repo-name" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Nhánh (Branch)</label>
+          <input id="gh_branch" type="text" value="main" />
+        </div>
+        <div>
+          <label>Tệp Workflow</label>
+          <input id="gh_workflow" type="text" value="workbench-dispatch.yml" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <label>Mã gói (pack_code)</label>
+      <input id="pack_code" type="text" value="pkg_20261205_01" />
+
+      <label>Link video nguồn (Google Drive hoặc URL trực tiếp)</label>
+      <input id="source_url" type="text" placeholder="https://drive.google.com/file/d/.../view?usp=drive_link" />
+
+      <div class="row">
+        <div>
+          <label>Chế độ trích xuất</label>
+          <select id="capture_mode">
+            <option value="hybrid" selected>hybrid (ASR + OCR)</option>
+            <option value="asr_only">asr_only</option>
+            <option value="ocr_only">ocr_only</option>
+          </select>
+        </div>
+        <div>
+          <label>Ngôn ngữ đích</label>
+          <input id="target_lang" type="text" value="vi" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>Phạm vi chạy</label>
+          <select id="run_scope">
+            <option value="all" selected>all (3 khối)</option>
+            <option value="single">single (1 khối)</option>
+          </select>
+        </div>
+        <div>
+          <label>Khối tập trung (khi single)</label>
+          <select id="focus_module">
+            <option value="acoustic-transcript" selected>acoustic-transcript</option>
+            <option value="editorial-adaptation">editorial-adaptation</option>
+            <option value="vocal-mastering">vocal-mastering</option>
+          </select>
+        </div>
+      </div>
+
+      <button id="btn_run" type="button" onclick="triggerDispatch()">Khởi chạy Workflow & Notebook</button>
+      <pre id="status_box">Sẵn sàng kích hoạt...</pre>
+    </div>
+  </div>
+
+  <script>
+    const FIELDS = ["gh_token", "gh_owner", "gh_repo", "gh_branch", "gh_workflow", "pack_code", "source_url", "capture_mode", "target_lang", "run_scope", "focus_module"];
+    for (const id of FIELDS) {
+      const el = document.getElementById(id);
+      const saved = localStorage.getItem("ms_" + id);
+      if (saved !== null && id !== "gh_token") el.value = saved;
+      el.addEventListener("change", () => {
+        if (id !== "gh_token") localStorage.setItem("ms_" + id, el.value);
+      });
+    }
+
+    async function triggerDispatch() {
+      const box = document.getElementById("status_box");
+      const token = document.getElementById("gh_token").value.trim();
+      const owner = document.getElementById("gh_owner").value.trim();
+      const repo = document.getElementById("gh_repo").value.trim();
+      const branch = document.getElementById("gh_branch").value.trim() || "main";
+      const workflow = document.getElementById("gh_workflow").value.trim() || "workbench-dispatch.yml";
+
+      const inputs = {
+        pack_code: document.getElementById("pack_code").value.trim(),
+        source_url: document.getElementById("source_url").value.trim(),
+        capture_mode: document.getElementById("capture_mode").value,
+        target_lang: document.getElementById("target_lang").value.trim() || "vi",
+        run_scope: document.getElementById("run_scope").value,
+        focus_module: document.getElementById("focus_module").value,
+      };
+
+      if (!token || !owner || !repo || !inputs.pack_code || !inputs.source_url) {
+        box.textContent = "Vui lòng nhập đủ Token, Owner, Repo, pack_code và source_url.";
+        return;
+      }
+
+      box.textContent = "Đang gửi yêu cầu kích hoạt workflow...";
+      const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`;
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ ref: branch, inputs }),
+        });
+        const text = await res.text();
+        if (res.status === 204) {
+          box.textContent = `Đã kích hoạt thành công trên nhánh ${branch}!`;
+        } else {
+          box.textContent = `Khởi chạy thất bại (${res.status}):
+${text}`;
+        }
+      } catch (err) {
+        box.textContent = `Lỗi kết nối: ${err.message}`;
+      }
+    }
+  </script>
+</body>
+</html>
