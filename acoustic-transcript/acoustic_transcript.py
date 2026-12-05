@@ -18,7 +18,6 @@ RUNTIME_PARAMS = {
     "pack_code": "pkg_default",
     "source_url": "",
     "capture_mode": "hybrid",
-    "target_lang": "vi",
 }
 
 
