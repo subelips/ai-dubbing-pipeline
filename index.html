@@ -925,6 +925,40 @@
       font-size: 0.7rem;
       color: var(--muted);
     }
+
+    .mod-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border-subtle);
+    }
+
+    .handoff-note {
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    .btn-handoff {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-end) 100%);
+      color: #ffffff;
+      border: none;
+      border-radius: 9px;
+      padding: 6px 11px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+    }
+
+    .btn-handoff:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
   </style>
 </head>
 <body>
@@ -1590,6 +1624,33 @@
           nbBoxHtml = `<div class="nb-detail">${runMeta}<br>${nbPhase}</div>${logPanelHtml}`;
         }
 
+        const nextModMap = {
+          "acoustic-transcript": { key: "editorial-adaptation", label: "Chuyển sang Biên tập & chuyển ngữ →" },
+          "editorial-adaptation": { key: "vocal-mastering", label: "Chuyển sang Tổng hợp giọng & hòa âm →" },
+          "vocal-mastering": null
+        };
+        const nextInfo = nextModMap[mod.key];
+        let handoffRowHtml = "";
+        if (nextInfo) {
+          const isJobDone = job && job.status === "completed" && job.conclusion === "success";
+          const canHandoff = Boolean(isJobDone || runInfo);
+          const hintTxt = isJobDone
+            ? "Khối này đã hoàn tất"
+            : job
+              ? `Trạng thái hiện tại: ${prog.badgeText}`
+              : "Chuyển giao gói/tham số sang khối kế";
+          handoffRowHtml = `<div class="mod-actions">
+            <span class="handoff-note">${hintTxt}</span>
+            <button
+              type="button"
+              class="btn-handoff"
+              data-handoff-from="${mod.key}"
+              data-handoff-to="${nextInfo.key}"
+              ${canHandoff ? "" : "disabled"}
+            >${nextInfo.label}</button>
+          </div>`;
+        }
+
         return `<div class="mod-card ${prog.stateClass}">
           <div class="mod-head">
             <span class="mod-name">${mod.title}</span>
@@ -1601,8 +1662,17 @@
           </div>
           ${stepsHtml}
           ${nbBoxHtml}
+          ${handoffRowHtml}
         </div>`;
       }).join("");
+
+      container.querySelectorAll("[data-handoff-to]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const fromKey = btn.dataset.handoffFrom;
+          const toKey = btn.dataset.handoffTo;
+          triggerHandoffToModule(fromKey, toKey);
+        });
+      });
     }
 
     function setSyncTag(cls, text) {
@@ -1912,91 +1982,97 @@
       document.getElementById("toggleConfigBtn").classList.remove("active");
     });
 
-    async function verifyConnection(collapseOnSuccess = false, silent = false) {
-      const verifyMsg = document.getElementById("verifyMsg");
-      const { owner, repo, workflow, token } = getConfig();
+    async function triggerHandoffToModule(fromKey, nextKey) {
+      const feedbackBox = document.getElementById("feedbackBox");
+      const launchBtn = document.getElementById("launchBtn");
+      const videoUrl = document.getElementById("videoUrl").value.trim();
 
-      if (!owner || !repo || !workflow || !token) {
-        verifiedSignature = "";
-        setConnectionUI("error", "Thiếu cấu hình");
-        verifyMsg.innerHTML = `<span class="err">Thiếu thông tin:</span> Vui lòng nhập đầy đủ GitHub Owner, Repository, Workflow, Nhánh và Token.`;
-        document.getElementById("configDrawer").classList.add("open");
-        document.getElementById("toggleConfigBtn").classList.add("active");
-        return false;
+      if (!videoUrl || !isHttpUrl(videoUrl)) {
+        feedbackBox.innerHTML = `<span class="err">Chưa có link video nguồn:</span> Vui lòng nhập link <b>http://</b> hoặc <b>https://</b> để chuyển giao sang khối <b>${nextKey}</b>.`;
+        return;
       }
 
-      if (!silent) {
-        setConnectionUI("", "Đang kiểm tra...");
-        verifyMsg.innerHTML = `<span class="warn">Đang xác minh quyền truy cập repository và workflow...</span>`;
+      if (verifiedSignature !== currentSignature()) {
+        const ok = await verifyConnection(true);
+        if (!ok) {
+          feedbackBox.innerHTML = `<span class="err">Chưa thể chuyển giao:</span> Vui lòng hoàn tất xác minh Repo &amp; Token.`;
+          return;
+        }
       }
 
-      const headers = {
-        "Authorization": `Bearer ${token}`,
-        "Accept": "application/vnd.github+json"
+      const { owner, repo, workflow, branch, token } = getConfig();
+      const packCode = activePackCode || document.getElementById("packCode").value.trim() || makeAutoCode();
+      const targetLang = document.getElementById("targetLang").value;
+      const handoffNext = document.getElementById("handoffNext").checked;
+
+      document.getElementById("packCode").value = packCode;
+      document.getElementById("runScope").value = "single";
+      document.getElementById("focusModule").value = nextKey;
+      document.getElementById("singleFocusWrap").style.display = "block";
+      localStorage.setItem("ms_opt_runScope", "single");
+      localStorage.setItem("ms_opt_focusModule", nextKey);
+
+      isHistoryCleared = false;
+      localStorage.removeItem("ms_historyCleared");
+      activePackCode = packCode;
+      localStorage.setItem("ms_activePackCode", activePackCode);
+
+      const inputsPayload = {
+        pack_code: packCode,
+        source_url: videoUrl,
+        capture_mode: selectedCapture,
+        target_lang: targetLang,
+        run_scope: "single",
+        focus_module: nextKey,
+        handoff_next: handoffNext
       };
 
+      stopPolling();
+      activeRunId = "";
+      localStorage.removeItem("ms_activeRunId");
+      const launchTimestamp = Date.now();
+
+      launchBtn.disabled = true;
+      setSyncTag("live", "Đang chuyển giao...");
+      renderProgressCards();
+      feedbackBox.innerHTML = `<span class="warn">Đang chuyển giao từ <b>${fromKey}</b> sang khối <b>${nextKey}</b> (mã gói: ${packCode})...</span>`;
+
       try {
-        const repoResp = await fetch(
-          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
-          { headers }
-        );
-        if (!repoResp.ok) {
-          verifiedSignature = "";
-          const errText = await repoResp.text();
-          setConnectionUI("error", `Lỗi ${repoResp.status}`);
-          verifyMsg.innerHTML = `<span class="err">Không truy cập được repository (${repoResp.status}):</span>
-${errText}`;
-          if (silent) {
-            document.getElementById("configDrawer").classList.add("open");
-            document.getElementById("toggleConfigBtn").classList.add("active");
-          }
-          return false;
-        }
-        const repoData = await repoResp.json();
+        const dispatchEndpoint =
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`;
 
-        const wfResp = await fetch(
-          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(workflow)}`,
-          { headers }
-        );
-        if (!wfResp.ok) {
-          verifiedSignature = "";
-          const wfErr = await wfResp.text();
-          setConnectionUI("error", "Sai workflow");
-          verifyMsg.innerHTML = `<span class="err">Không tìm thấy workflow "${workflow}" (${wfResp.status}):</span>
-${wfErr}`;
-          if (silent) {
-            document.getElementById("configDrawer").classList.add("open");
-            document.getElementById("toggleConfigBtn").classList.add("active");
-          }
-          return false;
-        }
-        const wfData = await wfResp.json();
+        const resp = await fetch(dispatchEndpoint, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            ref: branch,
+            inputs: inputsPayload
+          })
+        });
 
-        verifiedSignature = currentSignature();
-        setConnectionUI("verified", "Đã xác minh");
-        verifyMsg.innerHTML =
-          `<span class="ok">Kết nối hợp lệ!</span>
+        if (resp.status === 204) {
+          feedbackBox.innerHTML =
+            `<span class="ok">Đã chuyển giao sang khối ${nextKey}!</span>
 ` +
-          `Repository: ${repoData.full_name} (${repoData.private ? "Private" : "Public"})
+            `Từ khối: ${fromKey} → Khối tiếp theo: ${nextKey}
 ` +
-          `Workflow: ${wfData.name} · Trạng thái: ${wfData.state}`;
-
-        if (collapseOnSuccess) {
-          setTimeout(() => {
-            document.getElementById("configDrawer").classList.remove("open");
-            document.getElementById("toggleConfigBtn").classList.remove("active");
-          }, 500);
-        }
-        return true;
-      } catch (err) {
-        if (!silent) {
-          verifiedSignature = "";
-          setConnectionUI("error", "Lỗi mạng");
+            `Mã gói: ${packCode} · Nhánh: ${branch}`;
+          await findAndTrackLatestRun(12, launchTimestamp);
         } else {
-          setConnectionUI("verified", "Đã lưu cấu hình");
+          const errBody = await resp.text();
+          setSyncTag("fail", `Lỗi ${resp.status}`);
+          feedbackBox.innerHTML = `<span class="err">Chuyển giao thất bại (${resp.status}):</span>
+${errBody}`;
         }
-        verifyMsg.innerHTML = `<span class="err">Lỗi kết nối mạng:</span> ${err.message}`;
-        return false;
+      } catch (err) {
+        setSyncTag("fail", "Lỗi mạng");
+        feedbackBox.innerHTML = `<span class="err">Lỗi kết nối khi chuyển giao:</span> ${err.message}`;
+      } finally {
+        launchBtn.disabled = false;
       }
     }
 
