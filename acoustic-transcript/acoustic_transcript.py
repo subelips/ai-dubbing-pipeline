@@ -19,7 +19,6 @@ RUNTIME_PARAMS = {
     "source_url": "",
     "capture_mode": "hybrid",
     "target_lang": "vi",
-    "voice_style": "cinematic",
 }
 
 
