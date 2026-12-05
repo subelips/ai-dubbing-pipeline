@@ -19,7 +19,6 @@ RUNTIME_PARAMS = {
     "source_url": "",
     "capture_mode": "hybrid",
     "target_lang": "vi",
-    "voice_style": "cinematic",
 }
 
 
@@ -95,7 +94,7 @@ def load_runtime_params() -> dict:
                         merged[k] = v
         except Exception as exc:
             print(f"[WARN] Could not parse {p}: {exc}")
-    print(f"[INFO] Adaptation params: pack_code={merged.get('pack_code')} | target_lang={merged.get('target_lang')} | voice_style={merged.get('voice_style')}")
+    print(f"[INFO] Adaptation params: pack_code={merged.get('pack_code')} | target_lang={merged.get('target_lang')}")
     return merged
 
 
@@ -204,7 +203,6 @@ def adapt_segment_with_qwen(
     start: float,
     end: float,
     target_lang: str,
-    voice_style: str,
     frame_img: Optional[Image.Image] = None,
 ) -> str:
     duration = max(0.5, end - start)
@@ -216,7 +214,7 @@ def adapt_segment_with_qwen(
         "súc tích vừa nhịp đọc trong khoảng thời gian cho phép. Chỉ trả về đúng câu thoại đã dịch, không giải thích thêm."
     )
     user_instruction = (
-        f"Ngôn ngữ đích: {target_lang} | Phong cách giọng: {voice_style} | "
+        f"Ngôn ngữ đích: {target_lang} | "
         f"Thời lượng: {duration:.2f}s (gợi ý tối đa ~{max_chars_hint} ký tự).\n"
         f"Thoại gốc: {text}"
     )
@@ -301,7 +299,6 @@ def main() -> None:
     params = load_runtime_params()
     pack_code = params.get("pack_code", "pkg_default")
     target_lang = params.get("target_lang", "vi")
-    voice_style = params.get("voice_style", "cinematic")
 
     work_dir = Path("/kaggle/working") / pack_code
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -333,7 +330,6 @@ def main() -> None:
             start=start,
             end=end,
             target_lang=target_lang,
-            voice_style=voice_style,
             frame_img=frame_img,
         )
         duration = max(0.5, end - start)
@@ -358,7 +354,6 @@ def main() -> None:
             {
                 "pack_code": pack_code,
                 "target_lang": target_lang,
-                "voice_style": voice_style,
                 "segments": [asdict(x) for x in adapted_items],
             },
             ensure_ascii=False,
