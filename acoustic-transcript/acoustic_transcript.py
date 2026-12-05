@@ -460,7 +460,8 @@ def extract_ocr_lines(video_path: Path, sample_fps: float = 1.5) -> List[Segment
     except ImportError:
         return []
 
-    ocr = RapidOCR(det_db_thresh=0.3, det_db_box_thresh=0.5, det_db_unclip_ratio=1.6)
+    # RapidOCR dùng DBNet làm detector mặc định; gọi RapidOCR() không truyền kwargs cũ tránh KeyError model_path
+    ocr = RapidOCR()
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
         return []
@@ -479,6 +480,7 @@ def extract_ocr_lines(video_path: Path, sample_fps: float = 1.5) -> List[Segment
         if frame_idx % step_frames == 0:
             ts = round(frame_idx / fps, 3)
             h, w, _ = frame.shape
+            # Đưa toàn bộ khung hình vào DBNet thay vì cắt cố định ROI
             ocr_out, _ = ocr(frame)
             if ocr_out:
                 candidates = []
