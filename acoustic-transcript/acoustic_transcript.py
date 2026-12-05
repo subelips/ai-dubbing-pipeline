@@ -8,7 +8,7 @@ import wave
 from dataclasses import asdict, dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 
 # =====================================================================
@@ -29,9 +29,12 @@ def ensure_dependencies() -> None:
         ("numpy", "numpy"),
         ("cv2", "opencv-python-headless"),
         ("torch", "torch"),
+        ("torchaudio", "torchaudio"),
         ("faster_whisper", "faster-whisper"),
         ("rapidocr_onnxruntime", "rapidocr-onnxruntime"),
         ("gdown", "gdown"),
+        ("demucs", "demucs"),
+        ("soundfile", "soundfile"),
     ]:
         try:
             __import__(mod_name)
@@ -49,6 +52,7 @@ ensure_dependencies()
 import cv2
 import gdown
 import numpy as np
+import soundfile as sf
 import torch
 from faster_whisper import WhisperModel
 
@@ -146,9 +150,7 @@ def download_source_media(source_url: str, out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     target_path = out_dir / "source_input.mp4"
     if not source_url:
-        raise ValueError(
-            "Missing source_url in RUNTIME_PARAMS or runtime_params.json"
-        )
+        raise ValueError("Missing source_url in RUNTIME_PARAMS or runtime_params.json")
 
     if source_url.startswith("http://") or source_url.startswith("https://"):
         gdrive_id = extract_gdrive_file_id(source_url)
@@ -189,7 +191,7 @@ def download_source_media(source_url: str, out_dir: Path) -> Path:
     return target_path
 
 
-def extract_audio_wav(video_path: Path, wav_path: Path) -> Path:
+def extract_audio_wav(video_path: Path, wav_path: Path, sample_rate: int = 44100) -> Path:
     wav_path.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
         "ffmpeg",
@@ -200,17 +202,90 @@ def extract_audio_wav(video_path: Path, wav_path: Path) -> Path:
         "-acodec",
         "pcm_s16le",
         "-ar",
-        "16000",
+        str(sample_rate),
         "-ac",
-        "1",
+        "2",
         str(wav_path),
     ]
     proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if proc.returncode != 0:
         err_text = proc.stderr.decode("utf-8", errors="replace")[-2000:]
         print(f"[ERROR] ffmpeg failed (exit={proc.returncode}):\n{err_text}")
-        raise RuntimeError(f"ffmpeg failed with exit code {proc.returncode}: {err_text.splitlines()[-1] if err_text.strip() else 'unknown error'}")
+        raise RuntimeError(f"ffmpeg failed with exit code {proc.returncode}")
     return wav_path
+
+
+def resample_wav_16k_mono(src_wav: Path, dst_wav: Path) -> Path:
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-i",
+        str(src_wav),
+        "-vn",
+        "-acodec",
+        "pcm_s16le",
+        "-ar",
+        "16000",
+        "-ac",
+        "1",
+        str(dst_wav),
+    ]
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if proc.returncode != 0:
+        err_text = proc.stderr.decode("utf-8", errors="replace")[-2000:]
+        print(f"[ERROR] ffmpeg resample failed:\n{err_text}")
+        raise RuntimeError(f"ffmpeg resample failed with code {proc.returncode}")
+    return dst_wav
+
+
+def separate_vocals_with_demucs(stereo_wav: Path, work_dir: Path) -> Tuple[Path, Path]:
+    model_name = os.environ.get("DEMUCS_MODEL", "htdemucs")
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    demucs_out_root = work_dir / "demucs_separated"
+    demucs_out_root.mkdir(parents=True, exist_ok=True)
+
+    vocals_target = work_dir / "vocals_44k.wav"
+    bg_target = work_dir / "accompaniment_44k.wav"
+
+    cmd = [
+        sys.executable,
+        "-m",
+        "demucs",
+        "-n",
+        model_name,
+        "--two-stems",
+        "vocals",
+        "-d",
+        device,
+        "-o",
+        str(demucs_out_root),
+        str(stereo_wav),
+    ]
+    print(f"[INFO] Running Demucs ({model_name}) on {device}...")
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if proc.returncode != 0:
+        err_text = proc.stderr.decode("utf-8", errors="replace")[-2000:]
+        print(f"[WARN] Demucs CLI failed (exit={proc.returncode}):\n{err_text}\nFalling back to full mix WAV.")
+        bg_target.write_bytes(stereo_wav.read_bytes())
+        return stereo_wav, bg_target
+
+    track_stem = stereo_wav.stem
+    stem_dir = demucs_out_root / model_name / track_stem
+    raw_vocals = stem_dir / "vocals.wav"
+    raw_no_vocals = stem_dir / "no_vocals.wav"
+
+    if raw_vocals.exists():
+        vocals_target.write_bytes(raw_vocals.read_bytes())
+    else:
+        vocals_target = stereo_wav
+
+    if raw_no_vocals.exists():
+        bg_target.write_bytes(raw_no_vocals.read_bytes())
+    else:
+        bg_target.write_bytes(stereo_wav.read_bytes())
+
+    print(f"[INFO] Demucs stems ready: vocals={vocals_target} | accompaniment={bg_target}")
+    return vocals_target, bg_target
 
 
 def load_pcm16_mono_wav(wav_path: Path) -> np.ndarray:
@@ -221,7 +296,11 @@ def load_pcm16_mono_wav(wav_path: Path) -> np.ndarray:
         n_frames = wf.getnframes()
         raw = wf.readframes(n_frames)
     if sampwidth != 2:
-        raise RuntimeError(f"Unsupported WAV sample width: {sampwidth} bytes (expected 16-bit PCM)")
+        data, sr = sf.read(str(wav_path), dtype="float32")
+        if data.ndim > 1:
+            data = data.mean(axis=1)
+        print(f"[INFO] Loaded WAV via soundfile: rate={sr}Hz, duration={len(data)/max(sr,1):.2f}s")
+        return data
     samples = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
     if channels > 1:
         samples = samples.reshape(-1, channels).mean(axis=1)
@@ -357,9 +436,11 @@ def main() -> None:
     work_dir.mkdir(parents=True, exist_ok=True)
 
     video_path = download_source_media(source_url, work_dir)
-    wav_path = extract_audio_wav(video_path, work_dir / "audio_16k.wav")
+    stereo_wav = extract_audio_wav(video_path, work_dir / "full_44k.wav", sample_rate=44100)
+    vocals_wav, bg_wav = separate_vocals_with_demucs(stereo_wav, work_dir)
+    asr_wav = resample_wav_16k_mono(vocals_wav, work_dir / "audio_16k.wav")
 
-    asr_items = [] if capture_mode == "ocr_only" else transcribe_with_whisper(wav_path)
+    asr_items = [] if capture_mode == "ocr_only" else transcribe_with_whisper(asr_wav)
     ocr_items = [] if capture_mode == "asr_only" else extract_ocr_lines(video_path)
 
     final_items = merge_transcripts(asr_items, ocr_items, capture_mode)
@@ -372,6 +453,8 @@ def main() -> None:
             {
                 "pack_code": pack_code,
                 "capture_mode": capture_mode,
+                "vocals_wav": str(vocals_wav),
+                "accompaniment_wav": str(bg_wav),
                 "segments": [asdict(x) for x in final_items],
             },
             ensure_ascii=False,
