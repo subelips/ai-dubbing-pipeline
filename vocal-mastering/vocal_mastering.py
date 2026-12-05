@@ -3,7 +3,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 import numpy as np
 import soundfile as sf
@@ -17,17 +17,6 @@ RUNTIME_PARAMS = {
     "source_url": "",
     "capture_mode": "hybrid",
     "target_lang": "vi",
-    "voice_style": "cinematic",
-}
-
-
-VOICE_STYLE_MAP = {
-    "cinematic": "Ngọc Linh",
-    "storytelling": "Ngọc Linh",
-    "news": "Mai Anh",
-    "natural": "Minh Quân",
-    "warm": "Quỳnh Anh",
-    "dramatic": "Thái Sơn",
 }
 
 
@@ -88,84 +77,186 @@ def load_runtime_params() -> dict:
                         merged[k] = v
         except Exception as exc:
             print(f"[WARN] Could not parse {p}: {exc}")
-    print(f"[INFO] Mastering params: pack_code={merged.get('pack_code')} | voice_style={merged.get('voice_style')}")
+    print(f"[INFO] Mastering params: pack_code={merged.get('pack_code')} | target_lang={merged.get('target_lang')}")
     return merged
 
 
-def find_adapted_segments(pack_code: str) -> List[dict]:
-    candidates = [
-        Path("/kaggle/working") / pack_code / "adapted_transcript.json",
-        Path("input_pack") / pack_code / "adapted_transcript.json",
+def find_file_candidates(pack_code: str, filenames: List[str]) -> Optional[Path]:
+    search_roots = [
+        Path("/kaggle/working") / pack_code,
+        Path("input_pack") / pack_code,
+        Path("/kaggle/working"),
+        Path("input_pack"),
+        Path("/kaggle/input"),
+        Path("."),
     ]
-    for c in candidates:
-        if c.exists():
-            payload = json.loads(c.read_text(encoding="utf-8"))
-            if payload.get("segments"):
-                return payload["segments"]
-
-    for root in [Path("/kaggle/working"), Path("input_pack"), Path("/kaggle/input"), Path(".")]:
+    for root in search_roots:
+        if not root.exists():
+            continue
+        for fname in filenames:
+            direct = root / fname
+            if direct.exists():
+                return direct
+    for root in [Path("/kaggle/working"), Path("input_pack"), Path("/kaggle/input")]:
         if root.exists():
-            for p in root.rglob("adapted_transcript.json"):
-                payload = json.loads(p.read_text(encoding="utf-8"))
-                if payload.get("segments"):
-                    return payload["segments"]
+            for fname in filenames:
+                for p in root.rglob(fname):
+                    return p
+    return None
 
+
+def find_adapted_segments(pack_code: str) -> List[dict]:
+    path = find_file_candidates(pack_code, ["adapted_transcript.json"])
+    if path and path.exists():
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if payload.get("segments"):
+            return payload["segments"]
     raise FileNotFoundError("Không tìm thấy dữ liệu thoại đã chuyển ngữ (adapted_transcript.json)")
 
 
-def find_accompaniment_wav(pack_code: str) -> Optional[Path]:
-    candidates = [
-        Path("/kaggle/working") / pack_code / "accompaniment_44k.wav",
-        Path("input_pack") / pack_code / "accompaniment_44k.wav",
-    ]
-    for c in candidates:
-        if c.exists():
-            return c
-    for root in [Path("/kaggle/working"), Path("input_pack"), Path("/kaggle/input")]:
-        if root.exists():
-            for p in root.rglob("accompaniment_44k.wav"):
-                return p
+def find_raw_transcript_segments(pack_code: str) -> List[dict]:
+    path = find_file_candidates(pack_code, ["transcript.json"])
+    if path and path.exists():
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(payload.get("segments"), list):
+            return payload["segments"]
+    return []
+
+
+def find_source_audio_for_ref(pack_code: str, work_dir: Path) -> Optional[Path]:
+    existing = find_file_candidates(pack_code, ["vocals_44k.wav", "audio_16k.wav", "full_44k.wav"])
+    if existing and existing.exists():
+        return existing
+
+    video_path = find_file_candidates(pack_code, ["source_input.mp4"])
+    if video_path and video_path.exists():
+        extracted_wav = work_dir / "ref_source_full.wav"
+        cmd = [
+            "ffmpeg", "-y", "-i", str(video_path),
+            "-vn", "-acodec", "pcm_s16le", "-ar", "24000", "-ac", "1",
+            str(extracted_wav),
+        ]
+        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if proc.returncode == 0 and extracted_wav.exists():
+            return extracted_wav
     return None
+
+
+def find_accompaniment_wav(pack_code: str) -> Optional[Path]:
+    return find_file_candidates(pack_code, ["accompaniment_44k.wav"])
 
 
 def find_source_video(pack_code: str) -> Optional[Path]:
-    candidates = [
-        Path("/kaggle/working") / pack_code / "source_input.mp4",
-        Path("input_pack") / pack_code / "source_input.mp4",
+    return find_file_candidates(pack_code, ["source_input.mp4"])
+
+
+def build_actor_reference(
+    pack_code: str,
+    adapted_segments: List[dict],
+    work_dir: Path,
+) -> Tuple[Optional[Path], str]:
+    src_audio = find_source_audio_for_ref(pack_code, work_dir)
+    if not src_audio or not src_audio.exists():
+        print("[WARN] Không tìm thấy audio nguồn để trích mẫu clone giọng diễn viên.")
+        return None, ""
+
+    raw_segs = find_raw_transcript_segments(pack_code)
+    candidate_pool = raw_segs if raw_segs else adapted_segments
+
+    best_seg = None
+    best_score = -1.0
+    for seg in candidate_pool:
+        txt = str(seg.get("source_text") or seg.get("text") or "").strip()
+        start = float(seg.get("start", 0.0))
+        end = float(seg.get("end", start))
+        dur = end - start
+        if not txt or dur < 1.5:
+            continue
+        dur_score = 10.0 - abs(dur - 5.5)
+        len_score = min(len(txt), 120) * 0.05
+        score = dur_score + len_score
+        if score > best_score:
+            best_score = score
+            best_seg = (start, end, txt)
+
+    if best_seg is None:
+        ref_wav = work_dir / "actor_ref.wav"
+        cmd = [
+            "ffmpeg", "-y", "-i", str(src_audio),
+            "-ss", "0", "-t", "6.0",
+            "-acodec", "pcm_s16le", "-ar", "24000", "-ac", "1",
+            str(ref_wav),
+        ]
+        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if proc.returncode == 0 and ref_wav.exists():
+            fallback_txt = str(
+                adapted_segments[0].get("source_text")
+                or adapted_segments[0].get("text")
+                or ""
+            ).strip() if adapted_segments else ""
+            print(f"[INFO] Trích mẫu giọng dự phòng 6s đầu tại {ref_wav}")
+            return ref_wav, fallback_txt
+        return None, ""
+
+    start_ts, end_ts, ref_text = best_seg
+    clip_dur = min(10.0, max(1.5, end_ts - start_ts))
+    ref_wav = work_dir / "actor_ref.wav"
+    cmd = [
+        "ffmpeg", "-y",
+        "-ss", f"{start_ts:.3f}",
+        "-t", f"{clip_dur:.3f}",
+        "-i", str(src_audio),
+        "-acodec", "pcm_s16le", "-ar", "24000", "-ac", "1",
+        str(ref_wav),
     ]
-    for c in candidates:
-        if c.exists():
-            return c
-    for root in [Path("/kaggle/working"), Path("input_pack"), Path("/kaggle/input")]:
-        if root.exists():
-            for p in root.rglob("source_input.mp4"):
-                return p
-    return None
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if proc.returncode != 0 or not ref_wav.exists():
+        print("[WARN] Cắt đoạn mẫu giọng diễn viên thất bại.")
+        return None, ""
+
+    print(f"[INFO] Đã trích mẫu giọng diễn viên ({clip_dur:.2f}s từ {start_ts:.2f}s): {ref_wav} | ref_text={ref_text!r}")
+    return ref_wav, ref_text
 
 
 def init_vieneu_tts() -> Vieneu:
     model_repo = os.environ.get("VIENEU_MODEL", "pnnbao-ump/VieNeu-TTS-v3-Turbo")
     print(f"[INFO] Initializing VieNeu-TTS ({model_repo})...")
-    tts = Vieneu(model_repo=model_repo)
-    return tts
+    return Vieneu(model_repo=model_repo)
 
 
-def resolve_voice(tts: Vieneu, voice_style: str) -> str:
-    custom_voice = os.environ.get("VIENEU_VOICE", "").strip()
-    if custom_voice:
-        return custom_voice
-    mapped = VOICE_STYLE_MAP.get(voice_style.lower(), "Ngọc Linh")
-    try:
-        presets = tts.list_preset_voices()
-        if isinstance(presets, (list, tuple)) and presets:
-            if mapped in presets:
-                return mapped
-            for cand in ("Ngọc Linh", "Minh Quân", "Mai Anh", presets[0]):
-                if cand in presets:
-                    return cand
-    except Exception:
-        pass
-    return mapped
+def synthesize_cloned_segment(
+    tts: Vieneu,
+    text: str,
+    ref_audio: Optional[Path],
+    ref_text: str,
+) -> np.ndarray:
+    if ref_audio and ref_audio.exists():
+        if hasattr(tts, "clone_voice") and callable(getattr(tts, "clone_voice")):
+            try:
+                voice_data = tts.clone_voice(ref_audio=str(ref_audio), ref_text=ref_text)
+                audio = tts.infer(text, voice=voice_data, temperature=0.8)
+                return np.asarray(audio, dtype=np.float32)
+            except TypeError:
+                pass
+            except Exception as exc:
+                print(f"[WARN] clone_voice gặp lỗi, thử truyền trực tiếp vào infer: {exc}")
+
+        for kwargs in (
+            {"ref_audio": str(ref_audio), "ref_text": ref_text, "temperature": 0.8},
+            {"ref_audio_path": str(ref_audio), "ref_text": ref_text, "temperature": 0.8},
+            {"audio_prompt": str(ref_audio), "prompt_text": ref_text, "temperature": 0.8},
+        ):
+            try:
+                audio = tts.infer(text, **kwargs)
+                return np.asarray(audio, dtype=np.float32)
+            except TypeError:
+                continue
+            except Exception as exc:
+                print(f"[WARN] infer với tham số clone {list(kwargs.keys())} lỗi: {exc}")
+                break
+
+    audio = tts.infer(text, temperature=0.8)
+    return np.asarray(audio, dtype=np.float32)
 
 
 def fit_or_pad_segment_audio(audio: np.ndarray, sr: int, target_dur: float) -> np.ndarray:
@@ -259,15 +350,13 @@ def mux_video_with_audio(video_path: Optional[Path], wav_path: Path, out_mp4: Pa
 def main() -> None:
     params = load_runtime_params()
     pack_code = params.get("pack_code", "pkg_default")
-    voice_style = params.get("voice_style", "cinematic")
 
     work_dir = Path("/kaggle/working") / pack_code
     work_dir.mkdir(parents=True, exist_ok=True)
 
     segments = find_adapted_segments(pack_code)
+    ref_audio, ref_text = build_actor_reference(pack_code, segments, work_dir)
     tts = init_vieneu_tts()
-    voice_name = resolve_voice(tts, voice_style)
-    print(f"[INFO] Using VieNeu voice={voice_name} for style={voice_style}")
 
     sr = 48000
     max_end = max([float(s.get("end", 0.0)) for s in segments] + [1.0])
@@ -281,8 +370,7 @@ def main() -> None:
         end = max(start + 0.5, float(seg.get("end", start + 1.0)))
         dur = end - start
 
-        audio = tts.infer(txt, voice=voice_name, temperature=0.8)
-        audio_np = np.asarray(audio, dtype=np.float32)
+        audio_np = synthesize_cloned_segment(tts, txt, ref_audio, ref_text)
         if audio_np.ndim > 1:
             audio_np = audio_np.mean(axis=1)
 
