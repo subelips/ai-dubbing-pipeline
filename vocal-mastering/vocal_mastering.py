@@ -77,7 +77,7 @@ def load_runtime_params() -> dict:
                         merged[k] = v
         except Exception as exc:
             print(f"[WARN] Could not parse {p}: {exc}")
-    print(f"[INFO] Mastering params: pack_code={merged.get('pack_code')} | target_lang={merged.get('target_lang')}")
+    print(f"[INFO] Mastering params: pack_code={merged.get('pack_code')} | target_lang={merged.get('target_lang', 'vi')}")
     return merged
 
 
@@ -124,6 +124,7 @@ def find_raw_transcript_segments(pack_code: str) -> List[dict]:
 
 
 def find_source_audio_for_ref(pack_code: str, work_dir: Path) -> Optional[Path]:
+    # Ưu tiên giọng tách riêng từ Demucs (vocals_44k.wav), sau đó tới audio_16k.wav hoặc trích trực tiếp từ source_input.mp4
     existing = find_file_candidates(pack_code, ["vocals_44k.wav", "audio_16k.wav", "full_44k.wav"])
     if existing and existing.exists():
         return existing
@@ -155,6 +156,10 @@ def build_actor_reference(
     adapted_segments: List[dict],
     work_dir: Path,
 ) -> Tuple[Optional[Path], str]:
+    """
+    Trích đoạn âm thanh mẫu giọng diễn viên từ video nguồn (ưu tiên vocals_44k.wav)
+    kèm lời thoại gốc tương ứng để clone giọng qua VieNeu-TTS.
+    """
     src_audio = find_source_audio_for_ref(pack_code, work_dir)
     if not src_audio or not src_audio.exists():
         print("[WARN] Không tìm thấy audio nguồn để trích mẫu clone giọng diễn viên.")
@@ -172,6 +177,7 @@ def build_actor_reference(
         dur = end - start
         if not txt or dur < 1.5:
             continue
+        # Ưu tiên đoạn dài khoảng 3s - 10s, câu rõ ràng không quá ngắn
         dur_score = 10.0 - abs(dur - 5.5)
         len_score = min(len(txt), 120) * 0.05
         score = dur_score + len_score
@@ -180,6 +186,7 @@ def build_actor_reference(
             best_seg = (start, end, txt)
 
     if best_seg is None:
+        # Fallback lấy 6 giây đầu của audio nguồn nếu không có segment phù hợp
         ref_wav = work_dir / "actor_ref.wav"
         cmd = [
             "ffmpeg", "-y", "-i", str(src_audio),
@@ -199,6 +206,7 @@ def build_actor_reference(
         return None, ""
 
     start_ts, end_ts, ref_text = best_seg
+    # Giới hạn tối đa 10 giây để clone gọn và ổn định
     clip_dur = min(10.0, max(1.5, end_ts - start_ts))
     ref_wav = work_dir / "actor_ref.wav"
     cmd = [
@@ -229,7 +237,9 @@ def synthesize_cloned_segment(
     text: str,
     ref_audio: Optional[Path],
     ref_text: str,
+    target_lang: str = "vi",
 ) -> np.ndarray:
+    """Clone giọng diễn viên từ ref_audio + ref_text nếu có; thử các chữ ký phương thức phổ biến của Vieneu."""
     if ref_audio and ref_audio.exists():
         if hasattr(tts, "clone_voice") and callable(getattr(tts, "clone_voice")):
             try:
@@ -350,6 +360,7 @@ def mux_video_with_audio(video_path: Optional[Path], wav_path: Path, out_mp4: Pa
 def main() -> None:
     params = load_runtime_params()
     pack_code = params.get("pack_code", "pkg_default")
+    target_lang = params.get("target_lang", "vi")
 
     work_dir = Path("/kaggle/working") / pack_code
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -370,7 +381,7 @@ def main() -> None:
         end = max(start + 0.5, float(seg.get("end", start + 1.0)))
         dur = end - start
 
-        audio_np = synthesize_cloned_segment(tts, txt, ref_audio, ref_text)
+        audio_np = synthesize_cloned_segment(tts, txt, ref_audio, ref_text, target_lang=target_lang)
         if audio_np.ndim > 1:
             audio_np = audio_np.mean(axis=1)
 
